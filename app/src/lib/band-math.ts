@@ -41,6 +41,21 @@ export function computeSmartBand(
   };
 }
 
+export function formatUsd(value: number, maxDigits = 2): string {
+  return `$${value.toLocaleString(undefined, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: maxDigits,
+  })}`;
+}
+
+export function priceDigits(price: number): number {
+  return price < 10 ? 3 : 2;
+}
+
+export function shortAddress(address: string): string {
+  return address.length > 10 ? `${address.slice(0, 4)}…${address.slice(-4)}` : address;
+}
+
 export function validateBandPreview(params: {
   collateralUsdc: number;
   maxBaseQty: number;
