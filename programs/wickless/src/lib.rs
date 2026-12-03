@@ -37,4 +37,25 @@ pub mod wickless {
     pub fn update_oracle_price(ctx: Context<UpdateOraclePrice>, new_price: u64) -> Result<()> {
         instructions::update_oracle_price::handler(ctx, new_price)
     }
+
+    /// Open a leveraged position protected by a continuous [band_low, band_high] soft-liquidation ramp.
+    pub fn open_band_position(
+        ctx: Context<OpenBandPosition>,
+        position_id: u64,
+        collateral_usdc: u64,
+        max_base_qty: u64,
+        is_long: bool,
+        band_low: u64,
+        band_high: u64,
+    ) -> Result<()> {
+        instructions::open_band_position::handler(
+            ctx,
+            position_id,
+            collateral_usdc,
+            max_base_qty,
+            is_long,
+            band_low,
+            band_high,
+        )
+    }
 }
