@@ -32,4 +32,9 @@ pub mod wickless {
             initial_lp_usdc,
         )
     }
+
+    /// Update mark/oracle price for the perpetual market.
+    pub fn update_oracle_price(ctx: Context<UpdateOraclePrice>, new_price: u64) -> Result<()> {
+        instructions::update_oracle_price::handler(ctx, new_price)
+    }
 }
