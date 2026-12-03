@@ -915,3 +915,63 @@ export async function withdrawLp(params: {
     sharesBurned: Number(shares) / MICRO,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Faucet, oracle and keeper (server roles)
+// ---------------------------------------------------------------------------
+
+/** Tops up SOL (when low) and mints test USDC to the demo trader or a connected wallet. */
+export async function fundAccount(params: { wallet?: PublicKey; amountUsdc: number }) {
+  await ensureSeeded();
+  const { authority } = getServerKeypairs();
+  const { owner } = resolveActor(params.wallet);
+  const solAirdropped = await ensureSol(owner, 1, 2);
+  await mintUsdc(authority, requireMint(), owner, params.amountUsdc);
+  return { address: owner.toBase58(), amountUsdc: params.amountUsdc, solAirdropped };
+}
+
+/** Moves the oracle price, then permissionlessly rebalances every open position on the market. */
+export async function shockPriceAndRebalanceAll(params: { symbol: string; newPrice: number }) {
+  await ensureSeeded();
+  const { authority, trader } = getServerKeypairs();
+  const authProgram = getProgram(authority);
+  const keeperProgram = getProgram(trader);
+  const { key: market, account } = await fetchMarket(authProgram, params.symbol);
+
+  const current = toUi(account.markPrice);
+  if (params.newPrice < current / 100 || params.newPrice > current * 100) {
+    throw new RequestError("A price shock must stay within 100x of the current mark");
+  }
+
+  const newMark = toMicro(params.newPrice);
+  const oracleSig = await authProgram.methods
+    .updateOraclePrice(newMark)
+    .accountsStrict({ authority: authority.publicKey, market })
+    .rpc({ commitment: "confirmed" });
+
+  const open = (
+    await keeperProgram.account.bandPosition.all([
+      { memcmp: { offset: POSITION_MARKET_OFFSET, bytes: market.toBase58() } },
+    ])
+  ).filter((r) => r.account.isOpen && !r.account.lastMarkPrice.eq(newMark));
+
+  const results = await Promise.allSettled(
+    open.map((r) =>
+      keeperProgram.methods
+        .rebalanceBand()
+        .accountsStrict({ keeper: trader.publicKey, market, position: r.publicKey })
+        .rpc({ commitment: "confirmed" })
+    )
+  );
+  const rebalancedSigs = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  for (const r of results) {
+    if (r.status === "rejected") console.warn("Keeper rebalance failed:", r.reason);
+  }
+
+  return {
+    oracleSig,
+    rebalancedCount: rebalancedSigs.length,
+    failedCount: results.length - rebalancedSigs.length,
+    rebalancedSigs,
+  };
+}
