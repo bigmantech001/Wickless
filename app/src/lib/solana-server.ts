@@ -805,3 +805,113 @@ export async function closePosition(params: {
   const result = await execute([ataIx, closeIx], owner, signer);
   return { ...result, positionId: params.positionId };
 }
+
+// ---------------------------------------------------------------------------
+// LP vault
+// ---------------------------------------------------------------------------
+
+async function fetchPool(program: WicklessProgram, market: PublicKey, symbol: string) {
+  const key = lpPoolPda(market);
+  const pool = await program.account.lpPool.fetchNullable(key);
+  if (!pool) throw new RequestError(`${symbol} has no LP pool yet`, 409);
+  return { key, pool };
+}
+
+export async function depositLp(params: { wallet?: PublicKey; symbol: string; amountUsdc: number }) {
+  await ensureSeeded();
+  const { owner, signer } = resolveActor(params.wallet);
+  const program = getProgram(getServerKeypairs().trader);
+  const { key: market, account } = await fetchMarket(program, params.symbol);
+  const { key: lpPool, pool } = await fetchPool(program, market, params.symbol);
+  await requireUsdc(owner, account.collateralMint, params.amountUsdc);
+
+  const amount = toMicro(params.amountUsdc);
+  const totalShares = big(pool.totalShares);
+  const totalLp = big(account.totalLpCollateral);
+  const sharesPreview =
+    totalShares === BigInt(0) || totalLp === BigInt(0)
+      ? big(amount)
+      : (big(amount) * totalShares) / totalLp;
+
+  const { ata: providerCollateral, ix: ataIx } = createAtaIx(owner, account.collateralMint);
+  const depositIx = await program.methods
+    .depositLp(amount)
+    .accountsStrict({
+      provider: owner,
+      market,
+      lpPool,
+      lpPosition: lpPositionPda(market, owner),
+      vault: account.vault,
+      providerCollateral,
+      tokenProgram: TOKEN_PROGRAM_ID,
+      systemProgram: SystemProgram.programId,
+    })
+    .instruction();
+
+  const result = await execute([ataIx, depositIx], owner, signer);
+  return { ...result, amountUsdc: params.amountUsdc, sharesMinted: Number(sharesPreview) / MICRO };
+}
+
+export async function withdrawLp(params: {
+  wallet?: PublicKey;
+  symbol: string;
+  amountUsdc?: number;
+  all?: boolean;
+}) {
+  await ensureSeeded();
+  const { owner, signer } = resolveActor(params.wallet);
+  const program = getProgram(getServerKeypairs().trader);
+  const { key: market, account } = await fetchMarket(program, params.symbol);
+  const { key: lpPool, pool } = await fetchPool(program, market, params.symbol);
+  const lpPosition = lpPositionPda(market, owner);
+  const lp = await program.account.lpPosition.fetchNullable(lpPosition);
+  if (!lp || lp.shares.isZero()) throw new RequestError(`You have no LP shares in ${params.symbol}`);
+
+  const totalShares = big(pool.totalShares);
+  const totalLp = big(account.totalLpCollateral);
+  const held = big(lp.shares);
+  if (totalShares === BigInt(0) || totalLp === BigInt(0)) {
+    throw new RequestError(`${params.symbol} LP pool is empty`);
+  }
+
+  let shares = held;
+  if (!params.all) {
+    const wanted = BigInt(Math.round((params.amountUsdc ?? 0) * MICRO));
+    // Round shares up so the provider receives at least the requested amount.
+    shares = (wanted * totalShares + totalLp - BigInt(1)) / totalLp;
+    if (shares > held) shares = held;
+  }
+  if (shares <= BigInt(0)) throw new RequestError("Withdrawal amount is too small");
+
+  const payout = (shares * totalLp) / totalShares;
+  const openQty = big(account.totalLongQty) + big(account.totalShortQty);
+  const reserve =
+    ((openQty * big(account.markPrice)) / BigInt(MICRO)) * LP_RESERVE_BPS / BigInt(10_000);
+  if (totalLp - payout < reserve) {
+    const maxOut = totalLp > reserve ? totalLp - reserve : BigInt(0);
+    throw new RequestError(
+      `Withdrawal would breach the open-interest reserve — at most ${formatUsd(Number(maxOut) / MICRO)} of LP capital can leave ${params.symbol} right now`
+    );
+  }
+
+  const { ata: providerCollateral, ix: ataIx } = createAtaIx(owner, account.collateralMint);
+  const withdrawIx = await program.methods
+    .withdrawLp(new BN(shares.toString()))
+    .accountsStrict({
+      provider: owner,
+      market,
+      lpPool,
+      lpPosition,
+      vault: account.vault,
+      providerCollateral,
+      tokenProgram: TOKEN_PROGRAM_ID,
+    })
+    .instruction();
+
+  const result = await execute([ataIx, withdrawIx], owner, signer);
+  return {
+    ...result,
+    amountUsdc: Number(payout) / MICRO,
+    sharesBurned: Number(shares) / MICRO,
+  };
+}
