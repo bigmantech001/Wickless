@@ -1,0 +1,25 @@
+{
+  "name": "wickless-protocol",
+  "version": "0.1.0",
+  "license": "MIT",
+  "scripts": {
+    "test": "npm run test:rust && npm run test:anchor",
+    "test:rust": "cargo test",
+    "test:anchor": "ANCHOR_PROVIDER_URL=${ANCHOR_PROVIDER_URL:-http://127.0.0.1:8899} ANCHOR_WALLET=${ANCHOR_WALLET:-$HOME/.config/solana/id.json} npx tsx ./node_modules/.bin/mocha -t 1000000 'tests/**/*.ts'"
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "^0.31.1",
+    "@solana/spl-token": "^0.4.14",
+    "@solana/web3.js": "^1.98.4",
+    "bn.js": "^5.2.1"
+  },
+  "devDependencies": {
+    "@types/bn.js": "^5.1.0",
+    "@types/chai": "^4.3.0",
+    "@types/mocha": "^10.0.10",
+    "chai": "^4.3.4",
+    "mocha": "^11.1.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.3"
+  }
+}
