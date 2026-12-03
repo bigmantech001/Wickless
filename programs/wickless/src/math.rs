@@ -160,6 +160,73 @@ pub fn compute_target_qty(
     Ok(band_qty.min(equity_cap_qty) as u64)
 }
 
+/// Largest full-weight base qty whose worst-case loss, if price ran from `mark_price`
+/// continuously through the band to its far edge, stays within 92% of `equity`.
+/// This is the open-time solvency check re-applied to current equity, so a position that
+/// has lost money is never re-levered beyond what its band can protect.
+pub fn compute_solvency_capped_qty(
+    equity: u64,
+    mark_price: u64,
+    band_low: u64,
+    band_high: u64,
+    is_long: bool,
+) -> Result<u64> {
+    require!(band_low > 0 && band_high > band_low, WicklessError::InvalidBandBounds);
+    let width = (band_high - band_low) as u128;
+    let mark = mark_price as u128;
+    let (low, high) = (band_low as u128, band_high as u128);
+
+    // Loss per whole base unit (micro-USD) on the remaining path through the ramp.
+    let loss_per_unit = if is_long {
+        if mark >= high {
+            (mark - high) + width / 2
+        } else if mark > low {
+            (mark - low) * (mark - low) / (2 * width)
+        } else {
+            return Ok(u64::MAX); // weight is already 0
+        }
+    } else if mark <= low {
+        (low - mark) + width / 2
+    } else if mark < high {
+        (high - mark) * (high - mark) / (2 * width)
+    } else {
+        return Ok(u64::MAX);
+    };
+    if loss_per_unit == 0 {
+        return Ok(u64::MAX);
+    }
+
+    let allowed_loss = (equity as u128)
+        .checked_mul(MAX_BAND_RISK_BPS)
+        .ok_or(WicklessError::MathOverflow)?
+        / BPS_SCALE;
+    let cap = allowed_loss
+        .checked_mul(MICRO_SCALE)
+        .ok_or(WicklessError::MathOverflow)?
+        / loss_per_unit;
+    Ok(u64::try_from(cap).unwrap_or(u64::MAX))
+}
+
+/// Active base qty for a band position: the band weight applied to a full size that is
+/// capped by both the solvency envelope on current equity and the market leverage limit.
+#[allow(clippy::too_many_arguments)]
+pub fn compute_band_target_qty(
+    max_base_qty: u64,
+    equity: u64,
+    mark_price: u64,
+    band_low: u64,
+    band_high: u64,
+    is_long: bool,
+    max_leverage_bps: u32,
+) -> Result<(u16, u64)> {
+    let weight_bps = compute_band_weight_bps(mark_price, band_low, band_high, is_long)?;
+    let full_qty = max_base_qty.min(compute_solvency_capped_qty(
+        equity, mark_price, band_low, band_high, is_long,
+    )?);
+    let qty = compute_target_qty(full_qty, weight_bps, equity, mark_price, max_leverage_bps)?;
+    Ok((weight_bps, qty))
+}
+
 /// Rebalance fee in 6-decimal USDC charged on `|delta_qty| * mark_price`.
 pub fn compute_rebalance_fee(
     prev_qty: u64,
@@ -263,6 +330,73 @@ mod tests {
         assert!(compute_lp_shares_for_deposit(1_000_000, 50, 0).is_err());
     }
 
+    /// Replays one position path and returns (equity, active_qty) after each tick.
+    fn run_path(
+        collateral: u64,
+        max_qty: u64,
+        band: (u64, u64),
+        prices: &[u64],
+        target: fn(u64, u64, u64, u64, u64) -> u64,
+    ) -> Vec<(u64, u64)> {
+        let mut equity = collateral;
+        let mut qty = max_qty;
+        let mut last = 200_000_000u64;
+        prices
+            .iter()
+            .map(|&p| {
+                let pnl = compute_mtm_pnl(qty, last, p, true).unwrap();
+                equity = ((equity as i64) + pnl).max(0) as u64;
+                let next = target(max_qty, equity, p, band.0, band.1);
+                equity = equity.saturating_sub(compute_rebalance_fee(qty, next, p, 15).unwrap());
+                qty = next;
+                last = p;
+                (equity, qty)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn test_losing_position_is_not_relevered_past_its_band() {
+        // 5x long: $500 collateral, 12.5 SOL, band [$164, $180]. Two gap moves with no cranks
+        // in between: -17% wick and back, then a -12% dip that stays inside the band.
+        let band = (164_000_000, 180_000_000);
+        let path = [166_000_000, 200_000_000, 176_000_000];
+
+        // Old sizing: re-levers remaining equity to the 15x market max at the top of the band.
+        let old = run_path(500_000_000, 12_500_000, band, &path, |max, eq, p, lo, hi| {
+            let w = compute_band_weight_bps(p, lo, hi, true).unwrap();
+            compute_target_qty(max, w, eq, p, 150_000).unwrap()
+        });
+        assert_eq!(old[2].0, 0, "old sizing is wiped out by a -12% move inside the band");
+
+        // New sizing keeps worst-case remaining loss within 92% of current equity.
+        let new = run_path(500_000_000, 12_500_000, band, &path, |max, eq, p, lo, hi| {
+            compute_band_target_qty(max, eq, p, lo, hi, true, 150_000).unwrap().1
+        });
+        let (eq_after_recovery, qty_after_recovery) = new[1];
+        assert!(qty_after_recovery < 12_500_000, "re-entry is capped after losses");
+        // A continuous fall from $200 through the band costs qty * ($20 + $8): it can no longer
+        // exceed equity (sized at 92% of pre-fee equity; the rest absorbs the re-entry fee).
+        assert!(qty_after_recovery as u128 * 28 <= eq_after_recovery as u128);
+        assert!(new[2].0 > 0, "position survives the -12% move, got equity {}", new[2].0);
+    }
+
+    #[test]
+    fn test_solvency_cap_never_binds_on_a_valid_fresh_position() {
+        // Same numbers as test_band_solvency_valid_and_rejected's accepted case.
+        let cap = compute_solvency_capped_qty(200_000_000, 200_000_000, 164_000_000, 180_000_000, true).unwrap();
+        assert!(cap >= 5_000_000);
+        let (w, qty) =
+            compute_band_target_qty(5_000_000, 200_000_000, 200_000_000, 164_000_000, 180_000_000, true, 150_000)
+                .unwrap();
+        assert_eq!((w, qty), (10_000, 5_000_000));
+        // Below the band a long has no exposure at all
+        let (w, qty) =
+            compute_band_target_qty(5_000_000, 200_000_000, 160_000_000, 164_000_000, 180_000_000, true, 150_000)
+                .unwrap();
+        assert_eq!((w, qty), (0, 0));
+    }
+
     #[test]
     fn test_lp_reserve_requirement() {
         // 12.5 SOL long + 2.5 SOL short at $200 = $3,000 open notional -> $600 reserve
@@ -335,8 +469,8 @@ mod tests {
         ] {
             let pnl = compute_mtm_pnl(active_qty, last_price, p, true).unwrap();
             equity = ((equity as i64) + pnl).max(0) as u64;
-            let w = compute_band_weight_bps(p, band_low, band_high, true).unwrap();
-            let next_qty = compute_target_qty(max_qty, w, equity, p, 150_000).unwrap();
+            let (_, next_qty) =
+                compute_band_target_qty(max_qty, equity, p, band_low, band_high, true, 150_000).unwrap();
             let fee = compute_rebalance_fee(active_qty, next_qty, p, 15).unwrap();
             equity = equity.saturating_sub(fee);
             active_qty = next_qty;
