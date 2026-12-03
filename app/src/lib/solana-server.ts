@@ -975,3 +975,241 @@ export async function shockPriceAndRebalanceAll(params: { symbol: string; newPri
     rebalancedSigs,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Flash-wick replay (isolated WICK-DEMO market, demo keys only)
+// ---------------------------------------------------------------------------
+
+export type ReplayPresetId = "flash_wick" | "black_swan" | "short_squeeze";
+
+const REPLAY_PRESETS: Record<
+  ReplayPresetId,
+  {
+    title: string;
+    isLong: boolean;
+    entryPrice: number;
+    bandLow: number;
+    bandHigh: number;
+    collateralUsdc: number;
+    leverage: number;
+    path: { label: string; price: number }[];
+  }
+> = {
+  flash_wick: {
+    title: "SOL -17% Flash Wick & V-Bounce (5x Long)",
+    isLong: true,
+    entryPrice: 200,
+    bandLow: 164,
+    bandHigh: 180,
+    collateralUsdc: 200,
+    leverage: 5,
+    path: [
+      { label: "Entry", price: 200 },
+      { label: "Band Top", price: 180 },
+      { label: "Wick -12.5%", price: 175 },
+      { label: "Wick -15%", price: 170 },
+      { label: "Bottom -17%", price: 166 },
+      { label: "Rebound 1", price: 172 },
+      { label: "Re-entry 100%", price: 180 },
+      { label: "Recovered", price: 196 },
+    ],
+  },
+  black_swan: {
+    title: "SOL -26% Deep Crash Below P_low (5x Long)",
+    isLong: true,
+    entryPrice: 200,
+    bandLow: 164,
+    bandHigh: 180,
+    collateralUsdc: 200,
+    leverage: 5,
+    path: [
+      { label: "Entry", price: 200 },
+      { label: "Band Top", price: 180 },
+      { label: "Drop -13%", price: 174 },
+      { label: "Band Exit", price: 164 },
+      { label: "Crash -21%", price: 158 },
+      { label: "Bottom -26%", price: 148 },
+    ],
+  },
+  short_squeeze: {
+    title: "Short +14% Squeeze Wick & Fade (5x Short)",
+    isLong: false,
+    entryPrice: 200,
+    bandLow: 216,
+    bandHigh: 232,
+    collateralUsdc: 200,
+    leverage: 5,
+    path: [
+      { label: "Entry", price: 200 },
+      { label: "Band Edge", price: 216 },
+      { label: "Squeeze +12%", price: 224 },
+      { label: "Peak +14%", price: 228 },
+      { label: "Fade Back", price: 218 },
+      { label: "Re-entry 100%", price: 210 },
+      { label: "Target Hit", price: 190 },
+    ],
+  },
+};
+
+export async function runOnChainWickReplay(presetId: ReplayPresetId): Promise<WickReplayResult> {
+  await ensureSeeded();
+  const { authority, trader } = getServerKeypairs();
+  const connection = getConnection();
+  const authProg = getProgram(authority);
+  const traderProg = getProgram(trader);
+  const usdcMint = requireMint();
+  const authUsdc = getAssociatedTokenAddressSync(usdcMint, authority.publicKey);
+  const traderUsdc = getAssociatedTokenAddressSync(usdcMint, trader.publicKey);
+  const preset = REPLAY_PRESETS[presetId];
+
+  const demoSymbol = "WICK-DEMO";
+  const mPda = marketPda(demoSymbol);
+  const vPda = vaultPda(mPda);
+
+  if (!(await connection.getAccountInfo(mPda))) {
+    await authProg.methods
+      .initializeMarket(demoSymbol, toMicro(preset.entryPrice), 15, 150_000, toMicro(50_000))
+      .accountsStrict({
+        authority: authority.publicKey,
+        market: mPda,
+        collateralMint: usdcMint,
+        vault: vPda,
+        authorityCollateral: authUsdc,
+        systemProgram: SystemProgram.programId,
+        tokenProgram: TOKEN_PROGRAM_ID,
+        rent: SYSVAR_RENT_PUBKEY,
+      })
+      .rpc({ commitment: "confirmed" });
+  } else {
+    await authProg.methods
+      .updateOraclePrice(toMicro(preset.entryPrice))
+      .accountsStrict({ authority: authority.publicKey, market: mPda })
+      .rpc({ commitment: "confirmed" });
+  }
+
+  // The replay spends demo USDC; keep the demo trader topped up so it never fails mid-run.
+  if ((await getUsdcBalance(trader.publicKey, usdcMint)) < preset.collateralUsdc) {
+    await mintUsdc(authority, usdcMint, trader.publicKey, 5_000);
+  }
+
+  const maxBaseQty = (preset.collateralUsdc * preset.leverage) / preset.entryPrice;
+  const posId = await freshPositionId(mPda, trader.publicKey);
+  const posPda = positionPda(mPda, trader.publicKey, posId);
+
+  const openSig = await traderProg.methods
+    .openBandPosition(
+      new BN(posId),
+      toMicro(preset.collateralUsdc),
+      toMicroFloor(maxBaseQty),
+      preset.isLong,
+      toMicro(preset.bandLow),
+      toMicro(preset.bandHigh)
+    )
+    .accountsStrict({
+      owner: trader.publicKey,
+      market: mPda,
+      vault: vPda,
+      ownerCollateral: traderUsdc,
+      position: posPda,
+      systemProgram: SystemProgram.programId,
+      tokenProgram: TOKEN_PROGRAM_ID,
+    })
+    .rpc({ commitment: "confirmed" });
+
+  // Legacy hard-perp comparison: 5% maintenance margin on notional.
+  const hardMaint = preset.collateralUsdc * preset.leverage * 0.05;
+  const hardLiqPrice = preset.isLong
+    ? preset.entryPrice - (preset.collateralUsdc - hardMaint) / maxBaseQty
+    : preset.entryPrice + (preset.collateralUsdc - hardMaint) / maxBaseQty;
+
+  let hardLiquidated = false;
+  const ticks: WickReplayTick[] = [
+    {
+      step: 0,
+      label: preset.path[0].label,
+      price: preset.entryPrice,
+      wicklessEquity: preset.collateralUsdc,
+      wicklessWeightPct: 100,
+      wicklessQty: maxBaseQty,
+      hardPerpEquity: preset.collateralUsdc,
+      hardPerpLiquidated: false,
+      rebalanceFee: 0,
+      txSig: openSig,
+    },
+  ];
+
+  let prevFees = 0;
+  for (let i = 1; i < preset.path.length; i++) {
+    const pt = preset.path[i];
+    await authProg.methods
+      .updateOraclePrice(toMicro(pt.price))
+      .accountsStrict({ authority: authority.publicKey, market: mPda })
+      .rpc({ commitment: "confirmed" });
+
+    const rebSig = await traderProg.methods
+      .rebalanceBand()
+      .accountsStrict({ keeper: trader.publicKey, market: mPda, position: posPda })
+      .rpc({ commitment: "confirmed" });
+
+    const pAcc = await traderProg.account.bandPosition.fetch(posPda);
+    const equity = toUi(pAcc.equity);
+    const feesTotal = toUi(pAcc.rebalanceFeesPaid);
+    const feeDelta = feesTotal - prevFees;
+    prevFees = feesTotal;
+
+    const hardRawEq =
+      preset.collateralUsdc +
+      (preset.isLong
+        ? maxBaseQty * (pt.price - preset.entryPrice)
+        : maxBaseQty * (preset.entryPrice - pt.price));
+    if (
+      (preset.isLong && pt.price <= hardLiqPrice) ||
+      (!preset.isLong && pt.price >= hardLiqPrice) ||
+      hardRawEq <= hardMaint
+    ) {
+      hardLiquidated = true;
+    }
+
+    ticks.push({
+      step: i,
+      label: pt.label,
+      price: pt.price,
+      wicklessEquity: equity,
+      wicklessWeightPct: computeBandWeightPct(pt.price, preset.bandLow, preset.bandHigh, preset.isLong),
+      wicklessQty: toUi(pAcc.activeBaseQty),
+      hardPerpEquity: hardLiquidated ? 0 : Math.max(0, hardRawEq),
+      hardPerpLiquidated: hardLiquidated,
+      rebalanceFee: feeDelta,
+      txSig: rebSig,
+    });
+  }
+
+  await traderProg.methods
+    .closePosition()
+    .accountsStrict({
+      owner: trader.publicKey,
+      market: mPda,
+      vault: vPda,
+      ownerCollateral: traderUsdc,
+      position: posPda,
+      tokenProgram: TOKEN_PROGRAM_ID,
+    })
+    .rpc({ commitment: "confirmed" });
+
+  const last = ticks[ticks.length - 1];
+  return {
+    presetId,
+    title: preset.title,
+    isLong: preset.isLong,
+    entryPrice: preset.entryPrice,
+    bandLow: preset.bandLow,
+    bandHigh: preset.bandHigh,
+    hardLiqPrice,
+    collateralUsdc: preset.collateralUsdc,
+    leverage: preset.leverage,
+    finalWicklessPayout: last.wicklessEquity,
+    finalHardPerpEquity: last.hardPerpEquity,
+    wickSaved: hardLiquidated && last.wicklessEquity > 0,
+    ticks,
+  };
+}
