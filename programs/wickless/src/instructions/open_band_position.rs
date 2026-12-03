@@ -3,7 +3,7 @@ use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
 use crate::constants::{MARKET_SEED, POSITION_SEED};
 use crate::errors::WicklessError;
-use crate::math::{compute_band_weight_bps, compute_target_qty, validate_band_solvency};
+use crate::math::{compute_band_target_qty, validate_band_solvency};
 use crate::state::{BandPosition, PerpMarket, PositionOpened};
 
 #[derive(Accounts)]
@@ -73,12 +73,13 @@ pub fn handler(
         market.max_leverage_bps,
     )?;
 
-    let weight_bps = compute_band_weight_bps(mark_price, band_low, band_high, is_long)?;
-    let active_qty = compute_target_qty(
+    let (weight_bps, active_qty) = compute_band_target_qty(
         max_base_qty,
-        weight_bps,
         collateral_usdc,
         mark_price,
+        band_low,
+        band_high,
+        is_long,
         market.max_leverage_bps,
     )?;
 

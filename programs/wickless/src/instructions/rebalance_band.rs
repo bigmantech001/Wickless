@@ -4,7 +4,7 @@ use crate::constants::{MARKET_SEED, POSITION_SEED};
 use crate::errors::WicklessError;
 use crate::instructions::open_band_position::adjust_market_oi;
 use crate::math::{
-    compute_band_weight_bps, compute_mtm_pnl, compute_rebalance_fee, compute_target_qty,
+    compute_band_target_qty, compute_band_weight_bps, compute_mtm_pnl, compute_rebalance_fee,
 };
 use crate::state::{BandPosition, BandRebalanced, PerpMarket};
 
@@ -50,13 +50,15 @@ pub fn handler(ctx: Context<RebalanceBand>) -> Result<()> {
     let updated_equity = ((pos.equity as i128) + (pnl as i128)).max(0) as u64;
 
     // 2. Compute new continuous soft-band weight and target base qty
-    let new_weight_bps = compute_band_weight_bps(mark_price, pos.band_low, pos.band_high, pos.is_long)?;
+    // Never re-lever past what the band can protect on current equity.
     let prev_qty = pos.active_base_qty;
-    let new_qty = compute_target_qty(
+    let (new_weight_bps, new_qty) = compute_band_target_qty(
         pos.max_base_qty,
-        new_weight_bps,
         updated_equity,
         mark_price,
+        pos.band_low,
+        pos.band_high,
+        pos.is_long,
         market.max_leverage_bps,
     )?;
 
