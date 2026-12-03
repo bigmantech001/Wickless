@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-use crate::constants::{BPS_SCALE, MAX_BAND_RISK_BPS, MICRO_SCALE};
+use crate::constants::{BPS_SCALE, MAX_BAND_RISK_BPS, MICRO_SCALE, MIN_LP_RESERVE_BPS};
 use crate::errors::WicklessError;
 
 /// Continuous soft-liquidation weight w(P) in bps [0, 10_000].
@@ -216,6 +216,26 @@ pub fn compute_lp_withdraw_amount(
     Ok(amount as u64)
 }
 
+/// LP collateral that must remain after a withdrawal: 20% of open notional at mark.
+pub fn compute_lp_reserve_requirement(
+    total_long_qty: u64,
+    total_short_qty: u64,
+    mark_price: u64,
+) -> Result<u64> {
+    let open_qty = (total_long_qty as u128)
+        .checked_add(total_short_qty as u128)
+        .ok_or(WicklessError::MathOverflow)?;
+    let open_notional = open_qty
+        .checked_mul(mark_price as u128)
+        .ok_or(WicklessError::MathOverflow)?
+        / MICRO_SCALE;
+    let reserve = open_notional
+        .checked_mul(MIN_LP_RESERVE_BPS)
+        .ok_or(WicklessError::MathOverflow)?
+        / BPS_SCALE;
+    u64::try_from(reserve).map_err(|_| error!(WicklessError::MathOverflow))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -241,6 +261,16 @@ mod tests {
         assert!(compute_lp_withdraw_amount(0, 4, 100).is_err());
         // Shares outstanding with zero collateral is insolvent
         assert!(compute_lp_shares_for_deposit(1_000_000, 50, 0).is_err());
+    }
+
+    #[test]
+    fn test_lp_reserve_requirement() {
+        // 12.5 SOL long + 2.5 SOL short at $200 = $3,000 open notional -> $600 reserve
+        assert_eq!(
+            compute_lp_reserve_requirement(12_500_000, 2_500_000, 200_000_000).unwrap(),
+            600_000_000
+        );
+        assert_eq!(compute_lp_reserve_requirement(0, 0, 200_000_000).unwrap(), 0);
     }
 
     #[test]
