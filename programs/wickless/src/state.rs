@@ -32,6 +32,7 @@ pub struct BandPosition {
     pub market: Pubkey,
     pub is_long: bool,
     pub collateral_deposited: u64,
+    /// Live equity while open; the final settled payout once closed.
     pub equity: u64,
     /// Target full base qty when mark price is outside protection band (w = 100%).
     pub max_base_qty: u64,

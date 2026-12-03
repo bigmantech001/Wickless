@@ -81,7 +81,8 @@ pub fn handler(ctx: Context<ClosePosition>) -> Result<()> {
         )?;
     }
 
-    pos.equity = 0;
+    // Keep the settled payout on the closed account so clients can show realized PnL.
+    pos.equity = payout;
     pos.active_base_qty = 0;
     pos.last_mark_price = close_price;
     pos.is_open = false;
