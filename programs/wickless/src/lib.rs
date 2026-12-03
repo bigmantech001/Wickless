@@ -33,6 +33,11 @@ pub mod wickless {
         )
     }
 
+    /// Create the LP share ledger for a market, crediting the authority for the seed collateral.
+    pub fn initialize_lp_pool(ctx: Context<InitializeLpPool>) -> Result<()> {
+        instructions::initialize_lp_pool::handler(ctx)
+    }
+
     /// Add LP collateral to back net trader profits and earn band-rebalancing spreads.
     pub fn deposit_lp(ctx: Context<DepositLp>, amount_usdc: u64) -> Result<()> {
         instructions::deposit_lp::handler(ctx, amount_usdc)
