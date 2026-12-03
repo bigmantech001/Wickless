@@ -4,6 +4,7 @@
   "license": "MIT",
   "scripts": {
     "localnet": "bash scripts/localnet.sh",
+    "deploy:localnet": "bash scripts/deploy-localnet.sh",
     "sync-idl": "bash scripts/sync-idl.sh",
     "test": "npm run test:rust && npm run test:anchor",
     "test:rust": "cargo test",
