@@ -16,6 +16,31 @@ export function computeBandWeightPct(
   }
 }
 
+/**
+ * A default protection band that sits inside the on-chain 92% solvency limit for the given leverage.
+ * Long bands sit below the mark, short bands above it.
+ */
+export function computeSmartBand(
+  markPrice: number,
+  isLong: boolean,
+  leverage: number
+): { bandLow: number; bandHigh: number } {
+  if (!markPrice || markPrice <= 0) return { bandLow: 0, bandHigh: 0 };
+  const maxSafeMoveFrac = Math.min(0.45, 0.78 / Math.max(1, leverage));
+  const decimals = markPrice < 10 ? 3 : markPrice > 1000 ? 0 : 2;
+  const round = (v: number) => Number(v.toFixed(decimals));
+  if (isLong) {
+    return {
+      bandLow: Math.max(0.01, round(markPrice * (1 - maxSafeMoveFrac * 1.15))),
+      bandHigh: round(markPrice * (1 - maxSafeMoveFrac * 0.55)),
+    };
+  }
+  return {
+    bandLow: round(markPrice * (1 + maxSafeMoveFrac * 0.55)),
+    bandHigh: round(markPrice * (1 + maxSafeMoveFrac * 1.15)),
+  };
+}
+
 export function validateBandPreview(params: {
   collateralUsdc: number;
   maxBaseQty: number;
