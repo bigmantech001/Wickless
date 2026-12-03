@@ -49,6 +49,47 @@ pub struct BandPosition {
     pub bump: u8,
 }
 
+/// Share ledger for a market's LP vault. Kept in its own PDA so `PerpMarket`'s layout is unchanged.
+#[account]
+#[derive(InitSpace)]
+pub struct LpPool {
+    pub market: Pubkey,
+    pub total_shares: u64,
+    pub bump: u8,
+}
+
+/// One provider's claim on a market's LP vault, priced at `total_lp_collateral / total_shares`.
+#[account]
+#[derive(InitSpace)]
+pub struct LpPosition {
+    pub provider: Pubkey,
+    pub market: Pubkey,
+    pub shares: u64,
+    pub total_deposited: u64,
+    pub total_withdrawn: u64,
+    pub bump: u8,
+}
+
+#[event]
+pub struct LpDeposited {
+    pub market: Pubkey,
+    pub provider: Pubkey,
+    pub amount_usdc: u64,
+    pub shares_minted: u64,
+    pub total_shares: u64,
+    pub total_lp_collateral: u64,
+}
+
+#[event]
+pub struct LpWithdrawn {
+    pub market: Pubkey,
+    pub provider: Pubkey,
+    pub amount_usdc: u64,
+    pub shares_burned: u64,
+    pub total_shares: u64,
+    pub total_lp_collateral: u64,
+}
+
 #[event]
 pub struct PositionOpened {
     pub market: Pubkey,
