@@ -361,3 +361,217 @@ async function seed() {
       .rpc({ commitment: "confirmed" });
   }
 }
+
+// ---------------------------------------------------------------------------
+// Overview (read model)
+// ---------------------------------------------------------------------------
+
+function resolveActor(wallet?: PublicKey): {
+  owner: PublicKey;
+  signer: Keypair | null;
+  mode: WalletMode;
+} {
+  const { trader } = getServerKeypairs();
+  if (!wallet || wallet.equals(trader.publicKey)) {
+    return { owner: trader.publicKey, signer: trader, mode: "demo" };
+  }
+  return { owner: wallet, signer: null, mode: "wallet" };
+}
+
+function buildMarketView(
+  address: PublicKey,
+  a: MarketAccount,
+  pool: LpPoolAccount | undefined,
+  vaultInfo: AccountInfo<Buffer> | null
+): PerpMarketView {
+  const markPrice = toUi(a.markPrice);
+  const totalLp = toUi(a.totalLpCollateral);
+  const longQty = toUi(a.totalLongQty);
+  const shortQty = toUi(a.totalShortQty);
+  const openNotional = (longQty + shortQty) * markPrice;
+  const reserve = openNotional * LP_RESERVE_FRACTION;
+  const vaultUsdc = decodeTokenAmount(vaultInfo);
+  const totalShares = pool ? toUi(pool.totalShares) : 0;
+
+  return {
+    address: address.toBase58(),
+    symbol: a.symbol,
+    markPrice,
+    lastUpdateTs: Number(a.lastUpdateTs.toString()),
+    totalLpCollateral: totalLp,
+    totalLongQty: longQty,
+    totalShortQty: shortQty,
+    totalPositions: Number(a.totalPositions.toString()),
+    rebalanceCount: Number(a.rebalanceCount.toString()),
+    wickSavesCount: Number(a.wickSavesCount.toString()),
+    rebalanceFeeBps: a.rebalanceFeeBps,
+    maxLeverage: a.maxLeverageBps / 10_000,
+    vaultUsdc,
+    lpPoolInitialized: Boolean(pool),
+    totalLpShares: totalShares,
+    lpSharePrice: totalShares > 0 ? totalLp / totalShares : 1,
+    openNotional,
+    lpReserveRequired: reserve,
+    lpWithdrawable: Math.max(0, Math.min(totalLp - reserve, vaultUsdc)),
+    utilizationPct: totalLp > 0 ? (openNotional / totalLp) * 100 : 0,
+  };
+}
+
+function buildPositionView(
+  address: PublicKey,
+  a: PositionAccount,
+  m: PerpMarketView
+): BandPositionView {
+  const entryPrice = toUi(a.entryPrice);
+  const lastMark = toUi(a.lastMarkPrice);
+  const activeQty = toUi(a.activeBaseQty);
+  const maxQty = toUi(a.maxBaseQty);
+  const storedEquity = toUi(a.equity);
+  const collateralDeposited = toUi(a.collateralDeposited);
+  const bandLow = toUi(a.bandLow);
+  const bandHigh = toUi(a.bandHigh);
+  const isLong = a.isLong;
+  const isOpen = a.isOpen;
+
+  const unrealized = isLong
+    ? activeQty * (m.markPrice - lastMark)
+    : activeQty * (lastMark - m.markPrice);
+  const liveEquity = isOpen ? Math.max(0, storedEquity + unrealized) : 0;
+  // Closed positions keep their settled payout in `equity`.
+  const settledPayout = isOpen ? null : storedEquity;
+
+  const { hardLiqPrice } = validateBandPreview({
+    collateralUsdc: collateralDeposited,
+    maxBaseQty: maxQty,
+    entryPrice,
+    bandLow,
+    bandHigh,
+    isLong,
+    rebalanceFeeBps: m.rebalanceFeeBps,
+  });
+
+  return {
+    address: address.toBase58(),
+    positionId: Number(a.positionId.toString()),
+    owner: a.owner.toBase58(),
+    market: m.address,
+    symbol: m.symbol,
+    isLong,
+    collateralDeposited,
+    storedEquity,
+    liveEquity,
+    unrealizedPnl: isOpen ? liveEquity - collateralDeposited : 0,
+    settledPayout,
+    realizedPnl: settledPayout === null ? null : settledPayout - collateralDeposited,
+    maxBaseQty: maxQty,
+    activeBaseQty: activeQty,
+    currentWeightPct: isOpen ? computeBandWeightPct(m.markPrice, bandLow, bandHigh, isLong) : 0,
+    exposurePct: isOpen && maxQty > 0 ? (activeQty / maxQty) * 100 : 0,
+    minWeightPctSeen: a.minWeightBpsSeen / 100,
+    entryPrice,
+    lastMarkPrice: lastMark,
+    currentMarkPrice: m.markPrice,
+    bandLow,
+    bandHigh,
+    hardPerpLiqPrice: hardLiqPrice,
+    rebalanceFeesPaid: toUi(a.rebalanceFeesPaid),
+    rebalanceTicks: a.rebalanceTicks,
+    isOpen,
+  };
+}
+
+export async function getOverview(wallet?: PublicKey): Promise<WicklessOverview> {
+  const { trader } = getServerKeypairs();
+  const { owner, mode } = resolveActor(wallet);
+  const connection = getConnection();
+  const base = {
+    rpcUrl: RPC_URL,
+    programId: WICKLESS_PROGRAM_ID.toBase58(),
+    walletMode: mode,
+    walletAddress: owner.toBase58(),
+    demoTraderAddress: trader.publicKey.toBase58(),
+  };
+
+  try {
+    const slot = await connection.getSlot("confirmed");
+    await ensureSeeded();
+    const program = getProgram(trader);
+    const usdcMint = configuredMint();
+
+    const [lamports, walletUsdc, rawMarkets, rawPools, rawPositions] = await Promise.all([
+      connection.getBalance(owner),
+      getUsdcBalance(owner, usdcMint),
+      program.account.perpMarket.all(),
+      program.account.lpPool.all(),
+      program.account.bandPosition.all([
+        { memcmp: { offset: POSITION_OWNER_OFFSET, bytes: owner.toBase58() } },
+      ]),
+    ]);
+
+    const visible = rawMarkets.filter((r) => !isHiddenMarket(r.account.symbol));
+    const [vaultInfos, lpAccounts] = await Promise.all([
+      connection.getMultipleAccountsInfo(visible.map((r) => r.account.vault)),
+      program.account.lpPosition.fetchMultiple(
+        visible.map((r) => lpPositionPda(r.publicKey, owner))
+      ),
+    ]);
+    const poolByMarket = new Map(rawPools.map((p) => [p.account.market.toBase58(), p.account]));
+
+    const marketViews = visible.map((r, i) =>
+      buildMarketView(r.publicKey, r.account, poolByMarket.get(r.publicKey.toBase58()), vaultInfos[i])
+    );
+    const marketMap = new Map(marketViews.map((m) => [m.address, m]));
+
+    const positions = rawPositions
+      .filter((r) => marketMap.has(r.account.market.toBase58()))
+      .map((r) => buildPositionView(r.publicKey, r.account, marketMap.get(r.account.market.toBase58())!))
+      .sort((a, b) => Number(b.isOpen) - Number(a.isOpen) || b.positionId - a.positionId);
+
+    const lpPositions: LpPositionView[] = lpAccounts.flatMap((acc, i) => {
+      if (!acc || (acc.shares.isZero() && acc.totalDeposited.isZero())) return [];
+      const m = marketViews[i];
+      const shares = toUi(acc.shares);
+      const valueUsdc = shares * m.lpSharePrice;
+      const totalDeposited = toUi(acc.totalDeposited);
+      const totalWithdrawn = toUi(acc.totalWithdrawn);
+      return [
+        {
+          address: lpPositionPda(visible[i].publicKey, owner).toBase58(),
+          market: m.address,
+          symbol: m.symbol,
+          shares,
+          valueUsdc,
+          totalDeposited,
+          totalWithdrawn,
+          pnlUsdc: valueUsdc + totalWithdrawn - totalDeposited,
+        },
+      ];
+    });
+
+    return {
+      ...base,
+      online: true,
+      slot,
+      usdcMint: usdcMint?.toBase58() ?? null,
+      walletUsdc,
+      walletSol: lamports / LAMPORTS_PER_SOL,
+      markets: marketViews.sort((a, b) => a.symbol.localeCompare(b.symbol)),
+      positions,
+      lpPositions,
+    };
+  } catch (err) {
+    console.error("Wickless overview error:", err);
+    return {
+      ...base,
+      online: false,
+      error: err instanceof Error ? err.message.split("\n")[0] : String(err),
+      slot: 0,
+      usdcMint: null,
+      walletUsdc: 0,
+      walletSol: 0,
+      markets: [],
+      positions: [],
+      lpPositions: [],
+    };
+  }
+}
