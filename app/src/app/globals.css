@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #07090d;
+  color: #f1f5f9;
+  font-feature-settings: "tnum" on, "lnum" on;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.wallet-adapter-button-trigger {
+  height: 36px !important;
+  padding: 0 14px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  border-radius: 8px !important;
+  background-color: #111827 !important;
+  border: 1px solid #232d3f !important;
+  color: #e2e8f0 !important;
+}
+
+.wallet-adapter-button-trigger:hover {
+  background-color: #1a2232 !important;
+  border-color: #10b981 !important;
+}
