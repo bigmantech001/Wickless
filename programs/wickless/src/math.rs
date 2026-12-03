@@ -182,9 +182,66 @@ pub fn compute_rebalance_fee(
     Ok(fee as u64)
 }
 
+/// LP shares minted for `amount_usdc` at the pool's current share price.
+/// An empty pool mints 1 share per micro-USDC.
+pub fn compute_lp_shares_for_deposit(
+    amount_usdc: u64,
+    total_shares: u64,
+    total_lp_collateral: u64,
+) -> Result<u64> {
+    require!(amount_usdc > 0, WicklessError::ZeroAmount);
+    if total_shares == 0 {
+        return Ok(amount_usdc);
+    }
+    require!(total_lp_collateral > 0, WicklessError::LpPoolInsolvent);
+    let shares = (amount_usdc as u128)
+        .checked_mul(total_shares as u128)
+        .ok_or(WicklessError::MathOverflow)?
+        / (total_lp_collateral as u128);
+    u64::try_from(shares).map_err(|_| error!(WicklessError::MathOverflow))
+}
+
+/// USDC owed for burning `shares`, rounded down in the pool's favour.
+pub fn compute_lp_withdraw_amount(
+    shares: u64,
+    total_shares: u64,
+    total_lp_collateral: u64,
+) -> Result<u64> {
+    require!(shares > 0, WicklessError::ZeroAmount);
+    require!(shares <= total_shares, WicklessError::InsufficientShares);
+    let amount = (shares as u128)
+        .checked_mul(total_lp_collateral as u128)
+        .ok_or(WicklessError::MathOverflow)?
+        / (total_shares as u128);
+    Ok(amount as u64)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_lp_shares_round_trip_and_pricing() {
+        // Empty pool bootstraps 1:1
+        assert_eq!(compute_lp_shares_for_deposit(1_000_000, 0, 0).unwrap(), 1_000_000);
+
+        // Pool earned 10%: $110 collateral backing 100 shares -> $11 buys 10 shares
+        assert_eq!(
+            compute_lp_shares_for_deposit(11_000_000, 100_000_000, 110_000_000).unwrap(),
+            10_000_000
+        );
+        // Burning those 10 shares returns the same $11
+        assert_eq!(
+            compute_lp_withdraw_amount(10_000_000, 110_000_000, 121_000_000).unwrap(),
+            11_000_000
+        );
+
+        // Cannot burn more shares than exist, or zero shares
+        assert!(compute_lp_withdraw_amount(5, 4, 100).is_err());
+        assert!(compute_lp_withdraw_amount(0, 4, 100).is_err());
+        // Shares outstanding with zero collateral is insolvent
+        assert!(compute_lp_shares_for_deposit(1_000_000, 50, 0).is_err());
+    }
 
     #[test]
     fn test_band_weights_long_and_short() {
