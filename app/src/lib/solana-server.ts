@@ -220,3 +220,144 @@ function createAtaIx(owner: PublicKey, mint: PublicKey) {
     ix: createAssociatedTokenAccountIdempotentInstruction(owner, ata, owner, mint),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Funding and seeding
+// ---------------------------------------------------------------------------
+
+/** Airdrops `topUpSol` when the balance is under `minSol`. Returns SOL airdropped. */
+async function ensureSol(pubkey: PublicKey, minSol: number, topUpSol: number): Promise<number> {
+  const connection = getConnection();
+  if ((await connection.getBalance(pubkey)) >= minSol * LAMPORTS_PER_SOL) return 0;
+  try {
+    const latest = await connection.getLatestBlockhash("confirmed");
+    const signature = await connection.requestAirdrop(pubkey, topUpSol * LAMPORTS_PER_SOL);
+    await connection.confirmTransaction({ signature, ...latest }, "confirmed");
+    return topUpSol;
+  } catch (err) {
+    if (IS_LOCAL_RPC) throw err;
+    console.warn(`Airdrop to ${pubkey.toBase58()} failed on ${RPC_URL}:`, err);
+    return 0;
+  }
+}
+
+async function mintUsdc(authority: Keypair, mint: PublicKey, owner: PublicKey, amountUsdc: number) {
+  const ata = getAssociatedTokenAddressSync(mint, owner);
+  const tx = new Transaction().add(
+    createAssociatedTokenAccountIdempotentInstruction(authority.publicKey, ata, owner, mint),
+    createMintToInstruction(mint, ata, authority.publicKey, BigInt(Math.round(amountUsdc * MICRO)))
+  );
+  await sendAndConfirmTransaction(getConnection(), tx, [authority], { commitment: "confirmed" });
+  return ata;
+}
+
+let seedPromise: Promise<void> | null = null;
+
+/** Idempotently creates the USDC mint, default markets, their LP pools and a starter position. */
+export function ensureSeeded(): Promise<void> {
+  seedPromise ??= seed().finally(() => {
+    seedPromise = null;
+  });
+  return seedPromise;
+}
+
+async function seed() {
+  const connection = getConnection();
+  const { authority, trader } = getServerKeypairs();
+  const marketKeys = DEFAULT_MARKETS.map((m) => marketPda(m.symbol));
+  const poolKeys = marketKeys.map(lpPoolPda);
+  const mintKey = configuredMint();
+
+  const infos = await connection.getMultipleAccountsInfo([
+    ...marketKeys,
+    ...poolKeys,
+    ...(mintKey ? [mintKey] : []),
+  ]);
+  if (mintKey && infos.every(Boolean)) return;
+
+  const marketInfos = infos.slice(0, marketKeys.length);
+  const poolInfos = infos.slice(marketKeys.length, marketKeys.length * 2);
+  const mintInfo = mintKey ? infos[marketKeys.length * 2] : null;
+  const program = getProgram(authority);
+
+  await ensureSol(authority.publicKey, 10, 20);
+  await ensureSol(trader.publicKey, 5, 20);
+
+  let usdcMint: PublicKey;
+  let freshMint = false;
+  if (mintKey && mintInfo) {
+    usdcMint = mintKey;
+  } else {
+    const existing = marketInfos.findIndex(Boolean);
+    if (existing >= 0) {
+      // Config was lost but markets survive: recover their collateral mint.
+      usdcMint = (await program.account.perpMarket.fetch(marketKeys[existing])).collateralMint;
+    } else {
+      usdcMint = await createMint(connection, authority, authority.publicKey, null, 6);
+      freshMint = true;
+    }
+    writeConfig(usdcMint.toBase58());
+  }
+
+  const authUsdc = getAssociatedTokenAddressSync(usdcMint, authority.publicKey);
+  if (freshMint) {
+    await mintUsdc(authority, usdcMint, authority.publicKey, 2_000_000);
+    await mintUsdc(authority, usdcMint, trader.publicKey, 25_000);
+  }
+
+  for (const [i, m] of DEFAULT_MARKETS.entries()) {
+    if (marketInfos[i]) continue;
+    await program.methods
+      .initializeMarket(m.symbol, toMicro(m.price), m.feeBps, m.maxLevBps, toMicro(m.lpUsdc))
+      .accountsStrict({
+        authority: authority.publicKey,
+        market: marketKeys[i],
+        collateralMint: usdcMint,
+        vault: vaultPda(marketKeys[i]),
+        authorityCollateral: authUsdc,
+        systemProgram: SystemProgram.programId,
+        tokenProgram: TOKEN_PROGRAM_ID,
+        rent: SYSVAR_RENT_PUBKEY,
+      })
+      .rpc({ commitment: "confirmed" });
+  }
+
+  for (const [i, market] of marketKeys.entries()) {
+    if (poolInfos[i]) continue;
+    await program.methods
+      .initializeLpPool()
+      .accountsStrict({
+        authority: authority.publicKey,
+        market,
+        lpPool: poolKeys[i],
+        authorityLpPosition: lpPositionPda(market, authority.publicKey),
+        systemProgram: SystemProgram.programId,
+      })
+      .rpc({ commitment: "confirmed" });
+  }
+
+  // One starter SOL-PERP long so the demo terminal has something to inspect.
+  const solMarket = marketKeys[0];
+  const starter = positionPda(solMarket, trader.publicKey, 1);
+  if (!(await connection.getAccountInfo(starter))) {
+    await getProgram(trader)
+      .methods.openBandPosition(
+        new BN(1),
+        toMicro(500),
+        toMicro(12.5), // 5x: $2,500 notional = 12.5 SOL @ $200
+        true,
+        toMicro(164),
+        toMicro(180)
+      )
+      .accountsStrict({
+        owner: trader.publicKey,
+        market: solMarket,
+        vault: vaultPda(solMarket),
+        ownerCollateral: getAssociatedTokenAddressSync(usdcMint, trader.publicKey),
+        position: starter,
+        systemProgram: SystemProgram.programId,
+        tokenProgram: TOKEN_PROGRAM_ID,
+      })
+      .rpc({ commitment: "confirmed" });
+  }
+}
