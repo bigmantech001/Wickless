@@ -6,6 +6,7 @@
     "localnet": "bash scripts/localnet.sh",
     "deploy:localnet": "bash scripts/deploy-localnet.sh",
     "sync-idl": "bash scripts/sync-idl.sh",
+    "dev": "npm --prefix app run dev -- -p ${APP_PORT:-3010}",
     "test": "npm run test:rust && npm run test:anchor",
     "test:rust": "cargo test",
     "test:anchor": "ANCHOR_PROVIDER_URL=${ANCHOR_PROVIDER_URL:-http://127.0.0.1:8899} ANCHOR_WALLET=${ANCHOR_WALLET:-$HOME/.config/solana/id.json} npx tsx ./node_modules/.bin/mocha -t 1000000 'tests/**/*.ts'"
