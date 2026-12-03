@@ -1,0 +1,3 @@
+[target]
+memory = 524288
+stack = 131072
