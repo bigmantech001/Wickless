@@ -33,6 +33,11 @@ pub mod wickless {
         )
     }
 
+    /// Add LP collateral to back net trader profits and earn band-rebalancing spreads.
+    pub fn deposit_lp(ctx: Context<DepositLp>, amount_usdc: u64) -> Result<()> {
+        instructions::deposit_lp::handler(ctx, amount_usdc)
+    }
+
     /// Update mark/oracle price for the perpetual market.
     pub fn update_oracle_price(ctx: Context<UpdateOraclePrice>, new_price: u64) -> Result<()> {
         instructions::update_oracle_price::handler(ctx, new_price)
