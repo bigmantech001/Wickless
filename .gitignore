@@ -7,3 +7,6 @@ app/.next/
 app/node_modules/
 .DS_Store
 *.log
+# Server-held localnet keypairs and config written by the app
+.wickless-keys/
+app/.env.local
