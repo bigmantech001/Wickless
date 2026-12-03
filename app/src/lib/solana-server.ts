@@ -708,3 +708,100 @@ async function requireUsdc(owner: PublicKey, mint: PublicKey, needed: number) {
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Trading
+// ---------------------------------------------------------------------------
+
+export async function openPosition(params: {
+  wallet?: PublicKey;
+  symbol: string;
+  collateralUsdc: number;
+  leverage: number;
+  isLong: boolean;
+  bandLow: number;
+  bandHigh: number;
+}) {
+  await ensureSeeded();
+  const { owner, signer } = resolveActor(params.wallet);
+  const program = getProgram(getServerKeypairs().trader);
+  const { key: market, account } = await fetchMarket(program, params.symbol);
+
+  const markPrice = toUi(account.markPrice);
+  const maxLeverage = account.maxLeverageBps / 10_000;
+  if (params.leverage > maxLeverage) {
+    throw new RequestError(`${params.symbol} allows at most ${maxLeverage}x leverage`);
+  }
+  const maxBaseQty = (params.collateralUsdc * params.leverage) / markPrice;
+  const preview = validateBandPreview({
+    collateralUsdc: params.collateralUsdc,
+    maxBaseQty,
+    entryPrice: markPrice,
+    bandLow: params.bandLow,
+    bandHigh: params.bandHigh,
+    isLong: params.isLong,
+    rebalanceFeeBps: account.rebalanceFeeBps,
+  });
+  if (!preview.valid) throw new RequestError(preview.reason);
+  await requireUsdc(owner, account.collateralMint, params.collateralUsdc);
+
+  const positionId = await freshPositionId(market, owner);
+  const position = positionPda(market, owner, positionId);
+  const { ata: ownerCollateral, ix: ataIx } = createAtaIx(owner, account.collateralMint);
+  const openIx = await program.methods
+    .openBandPosition(
+      new BN(positionId),
+      toMicro(params.collateralUsdc),
+      toMicroFloor(maxBaseQty), // floor so rounding never exceeds the leverage cap
+      params.isLong,
+      toMicro(params.bandLow),
+      toMicro(params.bandHigh)
+    )
+    .accountsStrict({
+      owner,
+      market,
+      vault: account.vault,
+      ownerCollateral,
+      position,
+      systemProgram: SystemProgram.programId,
+      tokenProgram: TOKEN_PROGRAM_ID,
+    })
+    .instruction();
+
+  const result = await execute([ataIx, openIx], owner, signer);
+  return { ...result, positionId, positionAddress: position.toBase58() };
+}
+
+export async function closePosition(params: {
+  wallet?: PublicKey;
+  symbol: string;
+  positionId: number;
+}) {
+  await ensureSeeded();
+  const { owner, signer } = resolveActor(params.wallet);
+  const program = getProgram(getServerKeypairs().trader);
+  const { key: market, account } = await fetchMarket(program, params.symbol);
+
+  const position = positionPda(market, owner, params.positionId);
+  const pos = await program.account.bandPosition.fetchNullable(position);
+  if (!pos) {
+    throw new RequestError(`Position #${params.positionId} not found for this account on ${params.symbol}`, 404);
+  }
+  if (!pos.isOpen) throw new RequestError(`Position #${params.positionId} is already closed`);
+
+  const { ata: ownerCollateral, ix: ataIx } = createAtaIx(owner, account.collateralMint);
+  const closeIx = await program.methods
+    .closePosition()
+    .accountsStrict({
+      owner,
+      market,
+      vault: account.vault,
+      ownerCollateral,
+      position,
+      tokenProgram: TOKEN_PROGRAM_ID,
+    })
+    .instruction();
+
+  const result = await execute([ataIx, closeIx], owner, signer);
+  return { ...result, positionId: params.positionId };
+}
