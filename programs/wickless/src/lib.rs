@@ -58,4 +58,9 @@ pub mod wickless {
             band_high,
         )
     }
+
+    /// Permissionless keeper crank: adjusts active exposure along [band_low, band_high] as price moves.
+    pub fn rebalance_band(ctx: Context<RebalanceBand>) -> Result<()> {
+        instructions::rebalance_band::handler(ctx)
+    }
 }
