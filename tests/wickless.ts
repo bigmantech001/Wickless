@@ -284,4 +284,56 @@ describe("Wickless Soft-Liquidation Band Perpetuals", () => {
       "Closed position keeps its settled payout"
     );
   });
+
+  it("Supports Short Soft-Band Perps cleanly ($200 entry, band [$216, $232])", async () => {
+    const mPda = marketPda(symbol);
+    const vPda = vaultPda(mPda);
+
+    await program.methods
+      .updateOraclePrice(new BN(200_000_000))
+      .accountsStrict({ authority: authority.publicKey, market: mPda })
+      .rpc();
+
+    const shortPos = positionPda(mPda, alice.publicKey, 2);
+    await program.methods
+      .openBandPosition(
+        new BN(2),
+        new BN(200_000_000),
+        new BN(5_000_000),
+        false,
+        new BN(216_000_000),
+        new BN(232_000_000)
+      )
+      .accountsStrict({
+        owner: alice.publicKey,
+        market: mPda,
+        vault: vPda,
+        ownerCollateral: aliceUsdc,
+        position: shortPos,
+        systemProgram: SystemProgram.programId,
+        tokenProgram: TOKEN_PROGRAM_ID,
+      })
+      .signers([alice])
+      .rpc();
+
+    // Short squeeze wick up to $228 then drops to $190
+    for (const usd of [216, 224, 228, 220, 210, 190]) {
+      await program.methods
+        .updateOraclePrice(new BN(usd * 1_000_000))
+        .accountsStrict({ authority: authority.publicKey, market: mPda })
+        .rpc();
+      await program.methods
+        .rebalanceBand()
+        .accountsStrict({
+          keeper: keeper.publicKey,
+          market: mPda,
+          position: shortPos,
+        })
+        .signers([keeper])
+        .rpc();
+    }
+
+    const posState = await program.account.bandPosition.fetch(shortPos);
+    assert.isAbove(Number(posState.equity), 200_000_000, "Survived squeeze wick and rode drop to profit!");
+  });
 });
