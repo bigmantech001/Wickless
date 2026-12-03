@@ -63,4 +63,9 @@ pub mod wickless {
     pub fn rebalance_band(ctx: Context<RebalanceBand>) -> Result<()> {
         instructions::rebalance_band::handler(ctx)
     }
+
+    /// Settle remaining PnL and return equity USDC directly to position owner.
+    pub fn close_position(ctx: Context<ClosePosition>) -> Result<()> {
+        instructions::close_position::handler(ctx)
+    }
 }
