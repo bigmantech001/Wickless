@@ -1,0 +1,9 @@
+node_modules/
+target/
+!target/deploy/*-keypair.json
+.anchor/
+test-ledger/
+app/.next/
+app/node_modules/
+.DS_Store
+*.log
