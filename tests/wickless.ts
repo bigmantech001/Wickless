@@ -336,4 +336,104 @@ describe("Wickless Soft-Liquidation Band Perpetuals", () => {
     const posState = await program.account.bandPosition.fetch(shortPos);
     assert.isAbove(Number(posState.equity), 200_000_000, "Survived squeeze wick and rode drop to profit!");
   });
+
+  it("Mints LP shares at NAV, redeems them pro-rata, and enforces the open-interest reserve", async () => {
+    const mPda = marketPda(symbol);
+    const vPda = vaultPda(mPda);
+    const poolPda = lpPoolPda(mPda);
+    const bobLp = lpPositionPda(mPda, bob.publicKey);
+    const authLp = lpPositionPda(mPda, authority.publicKey);
+
+    // Bob deposits $1,000 at the current share price (LP earned Alice's long losses + fees)
+    const marketBefore = await program.account.perpMarket.fetch(mPda);
+    const poolBefore = await program.account.lpPool.fetch(poolPda);
+    const deposit = 1_000 * 1_000_000;
+    const expectedShares =
+      (BigInt(deposit) * BigInt(poolBefore.totalShares.toString())) /
+      BigInt(marketBefore.totalLpCollateral.toString());
+
+    await program.methods
+      .depositLp(new BN(deposit))
+      .accountsStrict({
+        provider: bob.publicKey,
+        market: mPda,
+        lpPool: poolPda,
+        lpPosition: bobLp,
+        vault: vPda,
+        providerCollateral: bobUsdc,
+        tokenProgram: TOKEN_PROGRAM_ID,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([bob])
+      .rpc();
+
+    const bobPos = await program.account.lpPosition.fetch(bobLp);
+    assert.equal(bobPos.shares.toString(), expectedShares.toString());
+    assert.isTrue(
+      expectedShares < BigInt(deposit),
+      "Shares are priced above 1:1 after LP earned trader losses"
+    );
+
+    // Bob redeems every share and gets his $1,000 back (within rounding)
+    const bobBefore = Number((await getAccount(provider.connection, bobUsdc)).amount);
+    await program.methods
+      .withdrawLp(bobPos.shares)
+      .accountsStrict({
+        provider: bob.publicKey,
+        market: mPda,
+        lpPool: poolPda,
+        lpPosition: bobLp,
+        vault: vPda,
+        providerCollateral: bobUsdc,
+        tokenProgram: TOKEN_PROGRAM_ID,
+      })
+      .signers([bob])
+      .rpc();
+    const bobAfter = Number((await getAccount(provider.connection, bobUsdc)).amount);
+    const redeemed = bobAfter - bobBefore;
+    assert.isAtMost(redeemed, deposit);
+    assert.isAtLeast(redeemed, deposit - 2);
+
+    // Alice's short is still open, so the authority cannot drain the whole vault
+    const authPos = await program.account.lpPosition.fetch(authLp);
+    let reserveBlocked = false;
+    try {
+      await program.methods
+        .withdrawLp(authPos.shares)
+        .accountsStrict({
+          provider: authority.publicKey,
+          market: mPda,
+          lpPool: poolPda,
+          lpPosition: authLp,
+          vault: vPda,
+          providerCollateral: authUsdc,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .rpc();
+    } catch (err) {
+      reserveBlocked = String(err).includes("LpReserveBreached");
+    }
+    assert.isTrue(reserveBlocked, "Full withdrawal must be blocked by the open-interest reserve");
+
+    // Bob cannot burn shares he does not own
+    let overdrawBlocked = false;
+    try {
+      await program.methods
+        .withdrawLp(new BN(1))
+        .accountsStrict({
+          provider: bob.publicKey,
+          market: mPda,
+          lpPool: poolPda,
+          lpPosition: bobLp,
+          vault: vPda,
+          providerCollateral: bobUsdc,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .signers([bob])
+        .rpc();
+    } catch (err) {
+      overdrawBlocked = String(err).includes("InsufficientShares");
+    }
+    assert.isTrue(overdrawBlocked, "Withdrawing more shares than held must fail");
+  });
 });
