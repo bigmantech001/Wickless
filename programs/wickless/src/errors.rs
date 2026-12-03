@@ -24,4 +24,10 @@ pub enum WicklessError {
     InsufficientVaultLiquidity,
     #[msg("No rebalance needed at current price")]
     RebalanceNotNeeded,
+    #[msg("Not enough LP shares")]
+    InsufficientShares,
+    #[msg("Withdrawal would leave the LP vault below its open-interest reserve")]
+    LpReserveBreached,
+    #[msg("LP pool has outstanding shares but no collateral")]
+    LpPoolInsolvent,
 }
