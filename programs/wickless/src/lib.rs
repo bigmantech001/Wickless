@@ -43,6 +43,11 @@ pub mod wickless {
         instructions::deposit_lp::handler(ctx, amount_usdc)
     }
 
+    /// Burn LP shares for their pro-rata share of LP collateral, subject to the open-interest reserve.
+    pub fn withdraw_lp(ctx: Context<WithdrawLp>, shares: u64) -> Result<()> {
+        instructions::withdraw_lp::handler(ctx, shares)
+    }
+
     /// Update mark/oracle price for the perpetual market.
     pub fn update_oracle_price(ctx: Context<UpdateOraclePrice>, new_price: u64) -> Result<()> {
         instructions::update_oracle_price::handler(ctx, new_price)
