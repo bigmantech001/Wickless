@@ -1,0 +1,43 @@
+"use client";
+
+import { useCallback } from "react";
+import { useWallet } from "@solana/wallet-adapter-react";
+import { Transaction } from "@solana/web3.js";
+import { base64ToBytes, bytesToBase64, postJson } from "../lib/client";
+import type { ActionResponse } from "../lib/types";
+
+export type SendAction = <T extends object>(
+  path: string,
+  body: object
+) => Promise<ActionResponse<T> & { signature: string }>;
+
+/**
+ * Runs a trade/LP action for whoever is trading: the connected wallet if there is one,
+ * otherwise the server's demo trader. Wallet transactions come back unsigned, get signed
+ * in the wallet, then are relayed through /api/submit.
+ */
+export function useWicklessActions() {
+  const { publicKey, connected, signTransaction, wallet: adapter } = useWallet();
+  const wallet = connected && publicKey ? publicKey.toBase58() : null;
+
+  const send = useCallback<SendAction>(
+    async <T extends object>(path: string, body: object) => {
+      const data = await postJson<ActionResponse<T>>(path, { ...body, wallet: wallet ?? undefined });
+      if (!data.transaction) {
+        if (!data.signature) throw new Error("The server did not return a transaction signature");
+        return data as ActionResponse<T> & { signature: string };
+      }
+      if (!signTransaction) {
+        throw new Error("The connected wallet cannot sign transactions");
+      }
+      const signed = await signTransaction(Transaction.from(base64ToBytes(data.transaction)));
+      const { signature } = await postJson<{ signature: string }>("/api/submit", {
+        transaction: bytesToBase64(signed.serialize()),
+      });
+      return { ...data, signature };
+    },
+    [wallet, signTransaction]
+  );
+
+  return { wallet, walletName: adapter?.adapter.name ?? null, send };
+}
