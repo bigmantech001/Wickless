@@ -575,3 +575,136 @@ export async function getOverview(wallet?: PublicKey): Promise<WicklessOverview>
     };
   }
 }
+
+// ---------------------------------------------------------------------------
+// Transaction execution: demo signer vs. connected wallet
+// ---------------------------------------------------------------------------
+
+export interface ExecutionResult {
+  mode: WalletMode;
+  computeUnits: number;
+  /** Set when the server signed and landed the transaction (demo mode). */
+  signature?: string;
+  /** Base64 unsigned transaction for the wallet to sign (wallet mode). */
+  transaction?: string;
+}
+
+async function simulateOrThrow(tx: Transaction): Promise<number> {
+  const sim = await getConnection().simulateTransaction(new VersionedTransaction(tx.compileMessage()), {
+    sigVerify: false,
+    replaceRecentBlockhash: true,
+    commitment: "confirmed",
+  });
+  if (sim.value.err) {
+    if (sim.value.err === "AccountNotFound") {
+      throw new RequestError("This account has no SOL yet — use the faucet to fund it", 422);
+    }
+    throw new RequestError(
+      reasonFromLogs(sim.value.logs) ?? `Transaction simulation failed: ${JSON.stringify(sim.value.err)}`,
+      422
+    );
+  }
+  return sim.value.unitsConsumed ?? 0;
+}
+
+async function sendAndConfirmRaw(
+  raw: Buffer | Uint8Array,
+  lifetime: { blockhash: string; lastValidBlockHeight: number }
+): Promise<string> {
+  const connection = getConnection();
+  const signature = await connection.sendRawTransaction(raw, { preflightCommitment: "confirmed" });
+  const res = await connection.confirmTransaction({ signature, ...lifetime }, "confirmed");
+  if (res.value.err) {
+    const landed = await connection.getTransaction(signature, {
+      commitment: "confirmed",
+      maxSupportedTransactionVersion: 0,
+    });
+    throw new RequestError(
+      reasonFromLogs(landed?.meta?.logMessages) ?? `Transaction failed: ${JSON.stringify(res.value.err)}`,
+      422
+    );
+  }
+  return signature;
+}
+
+/**
+ * Simulates the instructions, then either signs and lands them with the demo key
+ * or returns them unsigned for the connected wallet.
+ */
+async function execute(
+  instructions: TransactionInstruction[],
+  owner: PublicKey,
+  signer: Keypair | null
+): Promise<ExecutionResult> {
+  const latest = await getConnection().getLatestBlockhash("confirmed");
+  const tx = new Transaction({ feePayer: owner, ...latest }).add(...instructions);
+  const computeUnits = await simulateOrThrow(tx);
+
+  if (signer) {
+    tx.sign(signer);
+    const signature = await sendAndConfirmRaw(tx.serialize(), latest);
+    return { mode: "demo", computeUnits, signature };
+  }
+  return {
+    mode: "wallet",
+    computeUnits,
+    transaction: tx
+      .serialize({ requireAllSignatures: false, verifySignatures: false })
+      .toString("base64"),
+  };
+}
+
+const RELAYABLE_PROGRAMS = new Set(
+  [WICKLESS_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID, ComputeBudgetProgram.programId].map((p) =>
+    p.toBase58()
+  )
+);
+
+/** Lands a transaction the browser wallet signed. Only Wickless transactions are relayed. */
+export async function submitSignedTransaction(base64: string) {
+  if (base64.length > 4_000) throw new RequestError("transaction is too large");
+  let tx: Transaction;
+  try {
+    tx = Transaction.from(Buffer.from(base64, "base64"));
+  } catch {
+    throw new RequestError("transaction is not a valid serialized transaction");
+  }
+  if (!tx.feePayer || !tx.recentBlockhash) {
+    throw new RequestError("transaction is missing a fee payer or blockhash");
+  }
+  if (!tx.instructions.every((ix) => RELAYABLE_PROGRAMS.has(ix.programId.toBase58()))) {
+    throw new RequestError("Only Wickless transactions can be relayed", 403);
+  }
+  if (!tx.verifySignatures()) {
+    throw new RequestError("transaction is missing a valid wallet signature");
+  }
+  const { lastValidBlockHeight } = await getConnection().getLatestBlockhash("confirmed");
+  const signature = await sendAndConfirmRaw(tx.serialize(), {
+    blockhash: tx.recentBlockhash,
+    lastValidBlockHeight,
+  });
+  return { signature };
+}
+
+async function fetchMarket(program: WicklessProgram, symbol: string) {
+  const key = marketPda(symbol);
+  const account = await program.account.perpMarket.fetchNullable(key);
+  if (!account) throw new RequestError(`Unknown market ${symbol}`, 404);
+  return { key, account };
+}
+
+async function freshPositionId(market: PublicKey, owner: PublicKey): Promise<number> {
+  const connection = getConnection();
+  let id = Math.floor(Date.now() / 10) % 1_000_000_000;
+  while (await connection.getAccountInfo(positionPda(market, owner, id))) id += 1;
+  return id;
+}
+
+async function requireUsdc(owner: PublicKey, mint: PublicKey, needed: number) {
+  const balance = await getUsdcBalance(owner, mint);
+  if (balance + 1e-9 < needed) {
+    throw new RequestError(
+      `Insufficient USDC: ${formatUsd(balance)} available, ${formatUsd(needed)} needed — use the faucet to top up`
+    );
+  }
+}
