@@ -181,3 +181,83 @@ pub fn compute_rebalance_fee(
         / BPS_SCALE;
     Ok(fee as u64)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_band_weights_long_and_short() {
+        // Long band [$168, $182]
+        assert_eq!(compute_band_weight_bps(200_000_000, 168_000_000, 182_000_000, true).unwrap(), 10_000);
+        assert_eq!(compute_band_weight_bps(175_000_000, 168_000_000, 182_000_000, true).unwrap(), 5_000);
+        assert_eq!(compute_band_weight_bps(168_000_000, 168_000_000, 182_000_000, true).unwrap(), 0);
+
+        // Short band [$218, $232]
+        assert_eq!(compute_band_weight_bps(200_000_000, 218_000_000, 232_000_000, false).unwrap(), 10_000);
+        assert_eq!(compute_band_weight_bps(225_000_000, 218_000_000, 232_000_000, false).unwrap(), 5_000);
+        assert_eq!(compute_band_weight_bps(232_000_000, 218_000_000, 232_000_000, false).unwrap(), 0);
+    }
+
+    #[test]
+    fn test_band_solvency_valid_and_rejected() {
+        // $200 collateral, 5 SOL @ $200 = $1,000 notional (5x), band [$164, $180]
+        // Worst loss = 5 * ((200 - 180) + 0.5*(180 - 164)) = 5 * (20 + 8) = $140 <= $184 (92%)
+        assert!(validate_band_solvency(
+            200_000_000,
+            5_000_000,
+            200_000_000,
+            164_000_000,
+            180_000_000,
+            true,
+            15,
+            150_000
+        ).is_ok());
+
+        // Band too low [$130, $150] -> worst loss = 5 * (50 + 10) = $300 > $184 => must reject!
+        assert!(validate_band_solvency(
+            200_000_000,
+            5_000_000,
+            200_000_000,
+            130_000_000,
+            150_000_000,
+            true,
+            15,
+            150_000
+        ).is_err());
+    }
+
+    #[test]
+    fn test_wick_survival_and_reentry_math() {
+        let mut equity: u64 = 200_000_000;
+        let max_qty: u64 = 5_000_000;
+        let mut active_qty = max_qty;
+        let mut last_price = 200_000_000;
+        let band_low = 164_000_000;
+        let band_high = 180_000_000;
+
+        // Flash wick path with intermediate ticks: $200 -> $180 -> $175 -> $170 -> $166 -> $172 -> $180 -> $196
+        for &p in &[
+            180_000_000u64,
+            175_000_000,
+            170_000_000,
+            166_000_000,
+            172_000_000,
+            180_000_000,
+            196_000_000,
+        ] {
+            let pnl = compute_mtm_pnl(active_qty, last_price, p, true).unwrap();
+            equity = ((equity as i64) + pnl).max(0) as u64;
+            let w = compute_band_weight_bps(p, band_low, band_high, true).unwrap();
+            let next_qty = compute_target_qty(max_qty, w, equity, p, 150_000).unwrap();
+            let fee = compute_rebalance_fee(active_qty, next_qty, p, 15).unwrap();
+            equity = equity.saturating_sub(fee);
+            active_qty = next_qty;
+            last_price = p;
+        }
+
+        // Hard 5x perp liquidated at $166 -> $0; Wickless survives & recovers > $145!
+        assert!(equity > 145_000_000, "Expected survival > $145, got {}", equity);
+        assert_eq!(active_qty, max_qty);
+    }
+}
