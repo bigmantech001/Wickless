@@ -1,297 +1,410 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
-import { AlertCircle, CheckCircle2, Coins, Home, KeyRound, Radio, RefreshCw, Wallet } from "lucide-react";
-import { formatUsd, shortAddress } from "../lib/band-math";
+import { formatAge, formatCompactUsd, formatPrice, formatUsd, shortAddress } from "../lib/band-math";
 import { errorMessage, postJson } from "../lib/client";
-import type { WicklessOverview } from "../lib/types";
-import { LpVaultView } from "./LpVaultView";
-import { PerpTerminalView } from "./PerpTerminalView";
-import { WickReplayView } from "./WickReplayView";
+import { clusterLabel, explorerUrl } from "../lib/explorer";
+import type { PerpMarketView, WicklessOverview } from "../lib/types";
+import type { Toast, ViewProps } from "./app-types";
+import { LiquidityView } from "./LiquidityView";
+import { ReplayView } from "./ReplayView";
+import { TradeView } from "./TradeView";
+import { Button, Dot, Notice, Spinner, Tag, Wordmark, cx } from "./ui";
 import { useWicklessActions } from "./useWicklessActions";
 
-type Tab = "terminal" | "lp" | "replay";
-
-const TABS: { id: Tab; label: string }[] = [
-  { id: "terminal", label: "Band Terminal" },
-  { id: "lp", label: "LP Vault" },
-  { id: "replay", label: "Flash-Wick Replay" },
-];
+type Tab = "trade" | "liquidity" | "replay";
 
 function parseTab(value: string | null): Tab {
-  return value === "lp" || value === "replay" ? value : "terminal";
+  if (value === "liquidity" || value === "lp") return "liquidity";
+  if (value === "replay") return "replay";
+  return "trade";
+}
+
+// Mainnet risk acknowledgement, persisted per browser.
+const RISK_KEY = "wickless.risk-ack.v1";
+const RISK_EVENT = "wickless-risk-ack";
+function subscribeRisk(cb: () => void) {
+  window.addEventListener("storage", cb);
+  window.addEventListener(RISK_EVENT, cb);
+  return () => {
+    window.removeEventListener("storage", cb);
+    window.removeEventListener(RISK_EVENT, cb);
+  };
+}
+function useRiskAcknowledged(): [boolean, () => void] {
+  const acked = useSyncExternalStore(
+    subscribeRisk,
+    () => window.localStorage.getItem(RISK_KEY) === "1",
+    () => false
+  );
+  const acknowledge = useCallback(() => {
+    window.localStorage.setItem(RISK_KEY, "1");
+    window.dispatchEvent(new Event(RISK_EVENT));
+  }, []);
+  return [acked, acknowledge];
 }
 
 export function WicklessApp() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const tab = parseTab(searchParams.get("tab"));
-  const initialSymbol = searchParams.get("symbol");
-  const { wallet, walletName, send } = useWicklessActions();
+  const symbolParam = searchParams.get("market") ?? searchParams.get("symbol");
+  const { wallet, send, connect } = useWicklessActions();
+  const [riskAcked, acknowledgeRisk] = useRiskAcknowledged();
 
   const [overview, setOverview] = useState<WicklessOverview | null>(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [faucetLoading, setFaucetLoading] = useState(false);
-  const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [faucetBusy, setFaucetBusy] = useState(false);
+  const [demoDismissed, setDemoDismissed] = useState(false);
   const requestSeq = useRef(0);
+  const toastSeq = useRef(0);
 
   const fetchOverview = useCallback(async () => {
     const seq = ++requestSeq.current;
     try {
-      const res = await fetch(`/api/overview${wallet ? `?wallet=${wallet}` : ""}`, {
-        cache: "no-store",
-      });
+      const res = await fetch(`/api/overview${wallet ? `?wallet=${wallet}` : ""}`, { cache: "no-store" });
       const data = (await res.json()) as WicklessOverview;
       if (seq === requestSeq.current && res.ok) setOverview(data);
     } catch {
       if (seq === requestSeq.current) {
-        setOverview((prev) => (prev ? { ...prev, online: false, error: "App server unreachable" } : prev));
+        setOverview((prev) => (prev ? { ...prev, online: false, error: "The app server is unreachable" } : prev));
       }
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
   }, [wallet]);
 
-  // Poll the chain; the first load is scheduled like every other tick.
   useEffect(() => {
     const first = setTimeout(fetchOverview, 0);
-    const timer = setInterval(fetchOverview, 12_000);
+    const timer = setInterval(fetchOverview, 10_000);
     return () => {
       clearTimeout(first);
       clearInterval(timer);
     };
   }, [fetchOverview]);
 
-  const selectTab = (next: Tab) => {
+  const notify = useCallback((t: Omit<Toast, "id">) => {
+    const id = ++toastSeq.current;
+    setToasts((prev) => [...prev.slice(-3), { ...t, id }]);
+    setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== id)), t.tone === "error" ? 9_000 : 6_000);
+  }, []);
+
+  const setParam = (key: string, value: string) => {
     const params = new URLSearchParams(searchParams.toString());
-    params.set("tab", next);
+    params.set(key, value);
+    params.delete("symbol");
     router.replace(`/app?${params.toString()}`, { scroll: false });
   };
 
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    try {
-      await fetchOverview();
-    } finally {
-      setRefreshing(false);
-    }
-  };
+  const markets = overview?.markets ?? [];
+  const market: PerpMarketView | null = markets.find((m) => m.symbol === symbolParam) ?? markets[0] ?? null;
+  const isMainnet = overview?.cluster === "mainnet-beta";
+  const features = overview?.features;
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "trade", label: "Trade" },
+    { id: "liquidity", label: "Liquidity" },
+    ...(features?.replay ? [{ id: "replay" as const, label: "Wick replay" }] : []),
+  ];
+  const activeTab = tabs.some((t) => t.id === tab) ? tab : "trade";
 
-  const handleFaucet = async () => {
-    setFaucetLoading(true);
-    setNotice(null);
+  const actionBlock = useMemo<ViewProps["actionBlock"]>(() => {
+    if (!overview) return { reason: "Loading" };
+    if (overview.walletMode === "none") return { reason: "Connect a wallet to continue", fix: "connect" };
+    if (isMainnet && !riskAcked) return { reason: "Acknowledge the risk notice first", fix: "acknowledge" };
+    if (overview.protocol?.paused) return { reason: "The protocol is paused for new risk" };
+    return null;
+  }, [overview, isMainnet, riskAcked]);
+
+  const fundAccount = async () => {
+    setFaucetBusy(true);
     try {
       const res = await postJson<{ amountUsdc: number; solAirdropped: number }>("/api/faucet", {
-        amountUsdc: 5000,
         wallet: wallet ?? undefined,
+        amountUsdc: 5_000,
       });
-      setNotice({
-        type: "ok",
-        text: `Minted ${formatUsd(res.amountUsdc)} test USDC${
-          res.solAirdropped ? ` and airdropped ${res.solAirdropped} SOL` : ""
-        } to ${wallet ? "your wallet" : "the demo trader"}.`,
+      notify({
+        tone: "ok",
+        title: `Minted ${formatUsd(res.amountUsdc)} test USDC`,
+        detail: res.solAirdropped ? `Plus ${res.solAirdropped} SOL for fees` : undefined,
       });
       await fetchOverview();
     } catch (err) {
-      setNotice({ type: "err", text: errorMessage(err, "Faucet failed") });
+      notify({ tone: "error", title: "Faucet failed", detail: errorMessage(err, "Could not mint test USDC") });
     } finally {
-      setFaucetLoading(false);
+      setFaucetBusy(false);
     }
   };
 
-  // The overview belongs to whichever account was active when it was fetched.
-  const accountReady =
-    overview !== null &&
-    (wallet ? overview.walletAddress === wallet : overview.walletMode === "demo");
+  const viewProps: ViewProps | null = overview
+    ? {
+        overview,
+        market,
+        selectMarket: (s) => setParam("market", s),
+        send,
+        connect,
+        refresh: fetchOverview,
+        notify,
+        actionBlock,
+      }
+    : null;
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#07090d]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex flex-wrap items-center gap-6">
-            <Link href="/" className="flex items-center gap-2.5 text-left">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-500/15 font-mono text-base font-bold text-emerald-300">
-                ∿
-              </div>
-              <div>
-                <div className="text-base font-bold tracking-tight text-white">WICKLESS</div>
-                <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                  Soft-Liquidation Band Perps
-                </div>
-              </div>
-            </Link>
-
-            <nav className="flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0d1117] p-1">
-              <Link
-                href="/"
-                className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:text-emerald-300"
-              >
-                <Home className="h-3.5 w-3.5" />
-                <span>Home</span>
-              </Link>
-              {TABS.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => selectTab(t.id)}
-                  aria-current={tab === t.id ? "page" : undefined}
-                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    tab === t.id ? "bg-slate-800 text-white" : "text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </nav>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0d1117] px-2.5 py-1.5 font-mono text-xs">
-              <Radio className={`h-3.5 w-3.5 ${overview?.online ? "text-emerald-400" : "text-rose-400"}`} />
-              <span className="text-slate-300">
-                {overview?.online ? `SLOT ${overview.slot.toLocaleString()}` : "RPC OFFLINE"}
-              </span>
-            </div>
-
-            {overview?.online && accountReady && (
-              <div className="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-[#0d1117] px-3 py-1.5 font-mono text-xs">
-                {overview.walletMode === "wallet" ? (
-                  <Wallet className="h-3.5 w-3.5 text-sky-300" />
-                ) : (
-                  <KeyRound className="h-3.5 w-3.5 text-amber-300" />
+    <div className="flex min-h-screen flex-col">
+      {/* Top bar */}
+      <header className="sticky top-0 z-30 border-b border-line bg-canvas">
+        <div className="mx-auto flex h-12 max-w-[1440px] items-center gap-3 px-4 sm:gap-6">
+          <Link href="/" aria-label="Wickless home" className="shrink-0">
+            <Wordmark compactOnMobile />
+          </Link>
+          <nav className="flex h-full min-w-0 items-stretch gap-0.5 overflow-x-auto" aria-label="Sections">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setParam("tab", t.id)}
+                aria-current={activeTab === t.id ? "page" : undefined}
+                className={cx(
+                  "relative whitespace-nowrap px-2 text-[13px] font-medium transition-colors sm:px-2.5",
+                  activeTab === t.id ? "text-fg" : "text-fg-3 hover:text-fg-2"
                 )}
-                <span className="text-slate-400">
-                  {overview.walletMode === "wallet" ? "Wallet" : "Demo"}
-                </span>
-                <span className="font-bold text-emerald-300 tabular-nums">
-                  {formatUsd(overview.walletUsdc)}
-                </span>
-                <span className="text-slate-500 tabular-nums">
-                  {overview.walletSol.toFixed(overview.walletSol < 10 ? 2 : 0)} SOL
-                </span>
-                <button
-                  type="button"
-                  disabled={faucetLoading}
-                  onClick={handleFaucet}
-                  title="Mint $5,000 test USDC (and SOL if low) to this account"
-                  className="ml-1 inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50"
-                >
-                  <Coins className="h-3 w-3" />
-                  {faucetLoading ? "Minting…" : "+$5k"}
-                </button>
-              </div>
+              >
+                {t.label}
+                {activeTab === t.id && <span className="absolute inset-x-2.5 -bottom-px h-px bg-fg" />}
+              </button>
+            ))}
+          </nav>
+
+          <div className="ml-auto flex shrink-0 items-center gap-3">
+            {overview && (
+              <span
+                className="hidden items-center gap-2 text-[12px] text-fg-3 md:inline-flex"
+                title={overview.online ? `${overview.rpcUrl} · slot ${overview.slot}` : overview.error}
+              >
+                <Dot tone={overview.online ? (isMainnet ? "up" : "band") : "down"} />
+                <span className="text-fg-2">{clusterLabel(overview.cluster)}</span>
+                {overview.online && <span>#{overview.slot.toLocaleString("en-US")}</span>}
+              </span>
             )}
-
-            <button
-              type="button"
-              onClick={handleRefresh}
-              aria-label="Refresh"
-              className="rounded-lg border border-slate-800 bg-[#0d1117] p-2 text-slate-400 hover:text-white"
-            >
-              <RefreshCw className={`h-4 w-4 ${loading || refreshing ? "animate-spin" : ""}`} />
-            </button>
-
+            {overview && overview.walletMode !== "none" && (
+              <span className="hidden items-center gap-2 border-l border-line pl-3 text-[12px] sm:inline-flex">
+                {overview.walletMode === "demo" && <Tag>Demo account</Tag>}
+                <span className="text-fg-3">USDC</span>
+                <span className="font-medium text-fg">{formatUsd(overview.walletUsdc)}</span>
+                {features?.faucet && (
+                  <Button size="sm" variant="ghost" onClick={fundAccount} disabled={faucetBusy}>
+                    {faucetBusy ? <Spinner /> : null}
+                    Get test USDC
+                  </Button>
+                )}
+              </span>
+            )}
             <WalletMultiButton />
           </div>
         </div>
-
-        {overview?.online && (
-          <div className="border-t border-slate-800/60 bg-[#0a0d12]">
-            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-1.5 font-mono text-[11px] sm:px-6">
-              {wallet ? (
-                <span className="text-sky-200/90">
-                  Trading from {walletName ?? "your wallet"} {shortAddress(wallet)} — you sign every trade
-                  and LP action in your wallet.
-                </span>
-              ) : (
-                <span className="text-amber-200/90">
-                  Demo mode — trades are signed by a server-held localnet key (
-                  {shortAddress(overview.demoTraderAddress)}). Connect a wallet to trade from your own
-                  account.
-                </span>
-              )}
-              {notice && (
-                <span
-                  className={`inline-flex items-center gap-1.5 ${
-                    notice.type === "ok" ? "text-emerald-300" : "text-rose-300"
-                  }`}
-                >
-                  {notice.type === "ok" ? (
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                  ) : (
-                    <AlertCircle className="h-3.5 w-3.5" />
-                  )}
-                  {notice.text}
-                </span>
-              )}
-            </div>
-          </div>
-        )}
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+      {/* Banners */}
+      <div className="mx-auto w-full max-w-[1440px] space-y-2 px-4 empty:hidden [&:not(:empty)]:pt-3">
+        {overview && !overview.online && (
+          <Notice tone="error" action={<Button size="sm" onClick={fetchOverview}>Retry</Button>}>
+            Can&apos;t reach Solana at {overview.rpcUrl}
+            {overview.error ? ` — ${overview.error}` : ""}.
+            {overview.cluster === "localnet" && " Start the validator with npm run localnet."}
+          </Notice>
+        )}
+        {overview?.protocol?.paused && (
+          <Notice tone="warn">
+            The protocol is paused: new positions and deposits are disabled. Closing positions and withdrawing stay open.
+          </Notice>
+        )}
+        {isMainnet && !riskAcked && (
+          <Notice tone="warn" action={<Button size="sm" variant="primary" onClick={acknowledgeRisk}>I understand</Button>}>
+            Wickless is unaudited software in a guarded launch with capped markets. Positions can lose most of their
+            collateral if price moves through the band, and LP capital takes the other side of every trade. Only use
+            funds you can afford to lose.
+          </Notice>
+        )}
+        {overview?.walletMode === "demo" && !demoDismissed && (
+          <Notice action={<Button size="sm" variant="ghost" onClick={() => setDemoDismissed(true)}>Dismiss</Button>}>
+            You&apos;re trading from a shared demo account ({shortAddress(overview.demoTraderAddress ?? "")}) that the
+            server signs for. Connect a wallet to trade from your own.
+          </Notice>
+        )}
+      </div>
+
+      {/* Market bar */}
+      {overview && market && activeTab !== "replay" && (
+        <MarketBar markets={markets} market={market} onSelect={(s) => setParam("market", s)} />
+      )}
+
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-10 pt-3">
         {loading && !overview ? (
-          <div className="rounded-xl border border-slate-800 bg-[#0d1117] p-12 text-center font-mono text-sm text-slate-400">
-            Loading Wickless markets and positions from Solana…
+          <div className="flex h-64 items-center justify-center gap-2 text-[13px] text-fg-3">
+            <Spinner /> Loading markets
           </div>
-        ) : !overview?.online ? (
-          <div className="space-y-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-6 text-sm text-rose-200">
-            <div className="font-semibold">
-              Can&apos;t reach the Solana validator at {overview?.rpcUrl || "http://127.0.0.1:8899"}.
-            </div>
-            {overview?.error && <div className="font-mono text-xs text-rose-300/80">{overview.error}</div>}
-            <div className="text-rose-100/80">
-              From the repo root, start a validator with the Wickless program preloaded:{" "}
-              <code className="rounded bg-black/30 px-1.5 py-0.5 font-mono text-xs">npm run localnet</code>
-              , then refresh. The app seeds markets, LP pools and a demo account on first load.
-            </div>
+        ) : !overview ? null : markets.length === 0 && activeTab !== "replay" ? (
+          <div className="rounded-md border border-line bg-surface px-6 py-16 text-center">
+            <p className="text-[14px] text-fg">No markets on {clusterLabel(overview.cluster)} yet</p>
+            <p className="mt-1 text-[13px] text-fg-3">
+              {overview.cluster === "localnet"
+                ? "The app creates them on first load once the validator is running with the program deployed."
+                : "An operator creates markets with npm run admin -- create-markets."}
+            </p>
           </div>
-        ) : !accountReady ? (
-          <div className="rounded-xl border border-slate-800 bg-[#0d1117] p-12 text-center font-mono text-sm text-slate-400">
-            Loading {wallet ? shortAddress(wallet) : "demo account"}…
-          </div>
+        ) : activeTab === "trade" ? (
+          <TradeView {...viewProps!} />
+        ) : activeTab === "liquidity" ? (
+          <LiquidityView {...viewProps!} />
         ) : (
-          <>
-            {tab === "terminal" && (
-              <PerpTerminalView
-                key={initialSymbol ?? "default"}
-                markets={overview.markets}
-                positions={overview.positions}
-                walletUsdc={overview.walletUsdc}
-                online={overview.online}
-                initialSymbol={initialSymbol}
-                send={send}
-                onRefresh={fetchOverview}
-              />
-            )}
-
-            {tab === "lp" && (
-              <LpVaultView
-                markets={overview.markets}
-                lpPositions={overview.lpPositions}
-                walletUsdc={overview.walletUsdc}
-                online={overview.online}
-                send={send}
-                onRefresh={fetchOverview}
-              />
-            )}
-
-            {tab === "replay" && <WickReplayView online={overview.online} onRefresh={fetchOverview} />}
-          </>
+          <ReplayView {...viewProps!} />
         )}
       </main>
 
-      <footer className="border-t border-slate-800/80 py-4 text-center font-mono text-[11px] text-slate-500">
-        Wickless • Program{" "}
-        <span className="text-slate-400">
-          {overview?.programId || "AR1hu1Kswg8EconWhFgpR6CZzSRUMrb8hWqZ7yiR1tWH"}
-        </span>
-        {overview?.rpcUrl && <span> • RPC {overview.rpcUrl}</span>}
+      <footer className="border-t border-line">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-3 text-[12px] text-fg-3">
+          <span>
+            Program{" "}
+            {overview ? (
+              <a
+                className="font-mono text-fg-2 hover:text-fg"
+                href={explorerUrl("address", overview.programId, overview.cluster, overview.rpcUrl)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {shortAddress(overview.programId)}
+              </a>
+            ) : (
+              "—"
+            )}
+          </span>
+          <span>Unaudited. Prices from {overview?.cluster === "localnet" ? "an admin-set test oracle" : "Pyth"}.</span>
+        </div>
       </footer>
+
+      <Toasts toasts={toasts} overview={overview} onDismiss={(id) => setToasts((p) => p.filter((t) => t.id !== id))} />
+    </div>
+  );
+}
+
+function MarketBar({
+  markets,
+  market,
+  onSelect,
+}: {
+  markets: PerpMarketView[];
+  market: PerpMarketView;
+  onSelect: (symbol: string) => void;
+}) {
+  const oi = market.longNotional + market.shortNotional;
+  return (
+    <div className="border-b border-line">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-8 gap-y-3 px-4 py-3">
+        <div className="flex items-center gap-1" role="tablist" aria-label="Markets">
+          {markets.map((m) => (
+            <button
+              key={m.symbol}
+              type="button"
+              role="tab"
+              aria-selected={m.symbol === market.symbol}
+              onClick={() => onSelect(m.symbol)}
+              className={cx(
+                "h-8 rounded-sm px-3 text-[13px] font-medium transition-colors",
+                m.symbol === market.symbol ? "bg-raised text-fg" : "text-fg-3 hover:text-fg-2"
+              )}
+            >
+              {m.symbol}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-baseline gap-2">
+          <span className="text-[20px] font-medium tracking-tight">{formatPrice(market.price)}</span>
+          <span className="text-[12px] text-fg-3">
+            {market.oracleSource === "pyth" ? "Pyth" : "Test oracle"} · {formatAge(market.priceAgeSecs)} ago
+          </span>
+          {market.priceStale && <Tag tone="warn">Price stale</Tag>}
+          {market.paused && <Tag tone="warn">Paused</Tag>}
+        </div>
+
+        <dl className="flex flex-wrap gap-x-8 gap-y-2 text-[12px]">
+          <BarStat label="Open interest" value={formatCompactUsd(oi)} />
+          <BarStat
+            label="Long / short"
+            value={
+              <>
+                <span className="text-up">{formatCompactUsd(market.longNotional)}</span>
+                <span className="text-fg-3"> / </span>
+                <span className="text-down">{formatCompactUsd(market.shortNotional)}</span>
+              </>
+            }
+          />
+          <BarStat label="LP pool" value={formatCompactUsd(market.lpValue)} />
+          <BarStat label="Utilization" value={`${market.utilizationPct.toFixed(1)}%`} />
+          <BarStat label="Max leverage" value={`${market.maxLeverage}x`} />
+          <BarStat
+            label="Fees"
+            value={`${(market.takerFeeBps / 100).toFixed(2)}% taker · ${(market.rebalanceFeeBps / 100).toFixed(2)}% rebalance`}
+          />
+          {market.maxPositionNotional !== null && <BarStat label="Max position" value={formatCompactUsd(market.maxPositionNotional)} />}
+        </dl>
+      </div>
+    </div>
+  );
+}
+
+function BarStat({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex flex-col">
+      <dt className="text-fg-3">{label}</dt>
+      <dd className="mt-0.5 text-[13px] text-fg">{value}</dd>
+    </div>
+  );
+}
+
+function Toasts({
+  toasts,
+  overview,
+  onDismiss,
+}: {
+  toasts: Toast[];
+  overview: WicklessOverview | null;
+  onDismiss: (id: number) => void;
+}) {
+  if (toasts.length === 0) return null;
+  return (
+    <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[360px] max-w-[calc(100vw-2rem)] flex-col gap-2" aria-live="polite">
+      {toasts.map((t) => (
+        <div key={t.id} className="pointer-events-auto rounded-md border border-line-strong bg-raised px-3.5 py-3 text-[13px]">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-2">
+              <span className="mt-1.5">
+                <Dot tone={t.tone === "ok" ? "up" : "down"} />
+              </span>
+              <div className="min-w-0">
+                <div className="font-medium text-fg">{t.title}</div>
+                {t.detail && <div className="mt-0.5 break-words text-fg-2">{t.detail}</div>}
+                {t.signature && overview && (
+                  <a
+                    href={explorerUrl("tx", t.signature, overview.cluster, overview.rpcUrl)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1 inline-block text-fg-3 underline decoration-line-strong underline-offset-2 hover:text-fg"
+                  >
+                    View transaction
+                  </a>
+                )}
+              </div>
+            </div>
+            <button type="button" onClick={() => onDismiss(t.id)} className="text-fg-3 hover:text-fg" aria-label="Dismiss">
+              ×
+            </button>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
