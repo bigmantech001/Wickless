@@ -1,0 +1,146 @@
+import type { Metadata } from "next";
+import { C, DocPage, H2, Note, P, Pre, Table, UL } from "../../../components/docs/prose";
+
+export const metadata: Metadata = { title: "Run it yourself" };
+
+export default function Page() {
+  return (
+    <DocPage
+      href="/docs/run"
+      sources={["README.md", "package.json", "scripts/", "app/src/lib/solana-server.ts", "app/.env.example"]}
+      lead={
+        <>
+          <strong>Two commands give you a local validator with the program and a working app with funded markets.</strong> Everything
+          else, from devnet setup to a guarded mainnet deploy, is an npm script in the repo root.
+        </>
+      }
+    >
+      <H2 id="quick" n="8.1" title="Quick start on localnet" />
+      <P>Requires the Solana CLI 2.1 or later, Anchor 0.31.1 and Node 20 or later.</P>
+      <Pre>{`npm install && npm --prefix app install
+
+# Validator with the program preloaded (manual-oracle build). Leave it running.
+npm run localnet                 # or RPC_PORT=8999 npm run localnet beside another validator
+
+# The app on http://localhost:3010
+npm run dev                      # or APP_PORT=3020 npm run dev`}</Pre>
+      <P>
+        Open <C>/app</C>. The first request creates the protocol config, a test USDC mint, three markets with seed liquidity, and a demo
+        account holding 25,000 test USDC and one starter position: a $500, 5x SOL-PERP long. The authority key is generated at{" "}
+        <C>.wickless-keys/authority.json</C> on first run.
+      </P>
+
+      <H2 id="scripts" n="8.2" title="Commands" />
+      <Table
+        head={["Script", "What it runs"]}
+        minWidth={560}
+        rows={[
+          ["npm run localnet", "scripts/localnet.sh: validator, upgradeable program, Pyth SOL/USD fixture"],
+          ["npm run dev", "The Next.js app on APP_PORT, default 3010"],
+          ["npm test", "Rust unit tests, then the integration suite"],
+          ["npm run admin -- <cmd>", "Admin CLI (below)"],
+          ["npm run keeper -- <flags>", "Keeper bot (see Liquidity and keepers)"],
+          ["npm run deploy:localnet", "Builds with manual-oracle and deploys to a local validator only"],
+          ["npm run deploy:mainnet", "Guarded mainnet deploy (below)"],
+          ["npm run sync-idl", "Copies target/idl and target/types into app/src/idl"],
+        ]}
+      />
+
+      <H2 id="env" n="8.3" title="Environment" />
+      <Table
+        head={["Variable", "Default", "When unset"]}
+        minWidth={700}
+        rows={[
+          ["SOLANA_RPC_URL", "http://127.0.0.1:8899", "Server talks to a local validator, cluster inferred as localnet"],
+          ["NEXT_PUBLIC_SOLANA_RPC", "http://127.0.0.1:8899", "Browser wallet connects to the same local validator"],
+          ["WICKLESS_CLUSTER", "inferred", "localnet for local URLs, mainnet-beta if the URL says mainnet, otherwise devnet"],
+          ["WICKLESS_ADMIN_KEYPAIR", ".wickless-keys/authority.json", "JSON byte array; generated on localnet, ignored on mainnet"],
+          ["WICKLESS_DEMO_KEYPAIR", ".wickless-keys/trader.json", "JSON byte array; no demo account if missing off localnet"],
+          ["WICKLESS_PRIORITY_FEE_MICROLAMPORTS", "20,000 mainnet, 0 elsewhere", "Compute-unit price on built transactions"],
+          ["ANCHOR_PROVIDER_URL", "http://127.0.0.1:8999 (CLI, keeper)", "Admin CLI and keeper RPC; tests default to 8899"],
+          ["ANCHOR_WALLET", ".wickless-keys/authority.json", "Signer for the admin CLI, keeper and tests"],
+          ["HERMES_URL", "https://hermes.pyth.network", "Where the keeper fetches Pyth updates"],
+          ["HERMES_API_KEY", "none", "Public Hermes returns 401 without one, so Pyth pushes fail"],
+        ]}
+      />
+
+      <H2 id="admin" n="8.4" title="Admin CLI" />
+      <P>
+        Every command takes <C>--url</C> (or <C>devnet</C>, <C>mainnet</C>), <C>--keypair</C> and <C>--priority-fee</C>. On mainnet
+        every command that changes state prints a summary and stops unless you add <C>--yes</C>.
+      </P>
+      <Table
+        head={["Command", "Does"]}
+        minWidth={600}
+        rows={[
+          ["status", "Program, config, every market's oracle, parameters, pool, book and the vault invariant"],
+          ["init-config --admin KEY --mint MINT", "One time; the signer must be the upgrade authority; mainnet requires canonical USDC"],
+          ["create-markets [--only A,B]", "Creates the cluster's markets from market-specs.ts, skipping existing ones"],
+          ["pause, unpause", "Protocol-wide pause of new risk"],
+          ["pause-market, unpause-market SYMBOL", "Pause one market"],
+          ["update-market SYMBOL --taker-fee-bps N ...", "Change parameters; prints before and after"],
+        ]}
+      />
+
+      <H2 id="deploy" n="8.5" title="Deploying" />
+      <P>
+        <strong>Devnet</strong>: deploy the program to the id in <C>Anchor.toml</C>, then run <C>init-config</C> and{" "}
+        <C>create-markets</C> with <C>--url devnet</C>. For the faucet, the Blink faucet and the replay to work there, the admin key
+        must be the mint authority of the test USDC, and the replay also needs a manual-oracle build.
+      </P>
+      <P>
+        <strong>Mainnet</strong>: <C>scripts/deploy-mainnet.sh</C> refuses to run unless <C>CONFIRM_MAINNET=yes</C> is set, a deployer
+        key is given, the RPC URL is not local, devnet or testnet, and the program keypair matches <C>declare_id!</C>. It builds without{" "}
+        <C>manual-oracle</C> and prints the next steps: init-config, create-markets, start a keeper, check status, move the upgrade
+        authority to a Squads multisig.
+      </P>
+
+      <H2 id="bite" n="8.6" title="Things that will bite you" />
+      <UL>
+        <li>
+          <strong>Two default ports.</strong> The app and the tests default to 8899; the admin CLI and keeper default to 8999 and map{" "}
+          <C>localhost</C> to 8999. Pass <C>--url</C> explicitly.
+        </li>
+        <li>
+          <strong>Build features.</strong> The replay and test-oracle panel need <C>anchor build -- --features manual-oracle</C>. A plain
+          build refuses manual markets.
+        </li>
+        <li>
+          <strong>IDL drift.</strong> After changing the program, run <C>npm run sync-idl</C> or the app will encode the wrong accounts.
+        </li>
+        <li>
+          <strong>Hermes needs a key.</strong> Without <C>HERMES_API_KEY</C> the keeper cannot post fresh Pyth prices and Pyth markets
+          go stale; the app then refuses trades with a 503 until the price is fresh.
+        </li>
+        <li>
+          <strong>Keys on devnet.</strong> The server loads <C>.wickless-keys/*.json</C> on devnet too if the files exist, not only from
+          the environment variables.
+        </li>
+        <li>
+          <strong>No CLI for set_admin.</strong> Rotating the admin needs a direct call with both keys signing.
+        </li>
+      </UL>
+
+      <H2 id="map" n="8.7" title="Repository map" />
+      <Table
+        head={["Path", "Holds"]}
+        minWidth={600}
+        rows={[
+          ["programs/wickless/src/", "lib.rs (entrypoints), math.rs, oracle.rs, state.rs, constants.rs, errors.rs, instructions/"],
+          ["tests/wickless.ts", "The integration suite"],
+          ["scripts/", "localnet.sh, deploy scripts, admin.ts, keeper.ts, pyth-fixture.mjs, lib/common.ts"],
+          ["app/src/app/", "Pages (/, /app, /atlas, /blink, /docs) and API routes"],
+          ["app/src/lib/", "solana-server.ts, market-specs.ts, band-math.ts, atlas.ts, actions.ts"],
+          ["app/src/components/", "The terminal, landing page, charts, Atlas, docs"],
+          ["app/scripts/fetch-atlas.mjs", "Rebuilds public/atlas/sol.json from Binance"],
+          [".wickless-keys/", "Local keys, gitignored"],
+        ]}
+      />
+
+      <Note tone="risk" label="secrets">
+        Never commit <C>.wickless-keys/</C> or <C>app/.env.local</C>. Both are gitignored; on a host, pass keys as the environment
+        variables above.
+      </Note>
+    </DocPage>
+  );
+}
