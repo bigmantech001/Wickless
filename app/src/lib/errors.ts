@@ -22,10 +22,10 @@ export function reasonFromLogs(lines: readonly string[] | null | undefined): str
   }
   const joined = lines.join("\n");
   if (/insufficient funds/i.test(joined)) {
-    return "Insufficient USDC balance — use the faucet to top up";
+    return "Insufficient USDC balance";
   }
   if (/insufficient lamports/i.test(joined)) {
-    return "Not enough SOL for rent and fees — use the faucet to top up";
+    return "Not enough SOL for rent and fees";
   }
   return null;
 }
@@ -46,7 +46,7 @@ export function describeError(err: unknown, rpcUrl?: string): string {
     return `Solana RPC unreachable${rpcUrl ? ` at ${rpcUrl}` : ""}`;
   }
   if (/AccountNotFound|no record of a prior credit/i.test(msg)) {
-    return "This account has no SOL yet — use the faucet to fund it";
+    return "This account has no SOL for fees yet";
   }
   return msg.split("\n")[0].slice(0, 300);
 }

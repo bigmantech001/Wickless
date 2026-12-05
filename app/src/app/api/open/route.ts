@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import {
   parseBoolean,
+  parseOptionalPositive,
   parsePositive,
   parseSymbol,
   parseWallet,
@@ -23,6 +24,7 @@ export async function POST(req: NextRequest) {
       isLong: parseBoolean(body.isLong, "isLong"),
       bandLow: parsePositive(body.bandLow, "bandLow"),
       bandHigh: parsePositive(body.bandHigh, "bandHigh"),
+      slippageBps: parseOptionalPositive(body.slippageBps, "slippageBps", 50, 500),
     })
   );
 }

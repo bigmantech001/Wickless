@@ -122,7 +122,7 @@
     {
       "name": "deposit_lp",
       "docs": [
-        "Add LP collateral to back net trader profits and earn band-rebalancing spreads."
+        "Add LP capital; shares are minted at the pool's value at mark."
       ],
       "discriminator": [
         83,
@@ -139,6 +139,33 @@
           "name": "provider",
           "writable": true,
           "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -169,39 +196,6 @@
                 "kind": "account",
                 "path": "market.symbol",
                 "account": "PerpMarket"
-              }
-            ]
-          }
-        },
-        {
-          "name": "lp_pool",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  119,
-                  105,
-                  99,
-                  107,
-                  108,
-                  101,
-                  115,
-                  115,
-                  95,
-                  108,
-                  112,
-                  95,
-                  112,
-                  111,
-                  111,
-                  108
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
               }
             ]
           }
@@ -259,64 +253,36 @@
         {
           "name": "amount_usdc",
           "type": "u64"
+        },
+        {
+          "name": "min_shares_out",
+          "type": "u64"
         }
       ]
     },
     {
-      "name": "initialize_lp_pool",
+      "name": "initialize_config",
       "docs": [
-        "Create the LP share ledger for a market, crediting the authority for the seed collateral."
+        "One-time setup by the program's upgrade authority: admin key and collateral mint."
       ],
       "discriminator": [
-        242,
-        64,
+        208,
+        127,
+        21,
         1,
-        222,
-        142,
-        46,
-        204,
-        227
+        194,
+        190,
+        196,
+        70
       ],
       "accounts": [
         {
-          "name": "authority",
+          "name": "upgrade_authority",
           "writable": true,
           "signer": true
         },
         {
-          "name": "market",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  119,
-                  105,
-                  99,
-                  107,
-                  108,
-                  101,
-                  115,
-                  115,
-                  95,
-                  109,
-                  97,
-                  114,
-                  107,
-                  101,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market.symbol",
-                "account": "PerpMarket"
-              }
-            ]
-          }
-        },
-        {
-          "name": "lp_pool",
+          "name": "config",
           "writable": true,
           "pda": {
             "seeds": [
@@ -332,65 +298,43 @@
                   115,
                   115,
                   95,
-                  108,
-                  112,
-                  95,
-                  112,
+                  99,
                   111,
-                  111,
-                  108
+                  110,
+                  102,
+                  105,
+                  103
                 ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
               }
             ]
           }
         },
         {
-          "name": "authority_lp_position",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  119,
-                  105,
-                  99,
-                  107,
-                  108,
-                  101,
-                  115,
-                  115,
-                  95,
-                  108,
-                  112
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              },
-              {
-                "kind": "account",
-                "path": "authority"
-              }
-            ]
-          }
+          "name": "collateral_mint"
+        },
+        {
+          "name": "program",
+          "address": "AR1hu1Kswg8EconWhFgpR6CZzSRUMrb8hWqZ7yiR1tWH"
+        },
+        {
+          "name": "program_data"
         },
         {
           "name": "system_program",
           "address": "11111111111111111111111111111111"
         }
       ],
-      "args": []
+      "args": [
+        {
+          "name": "admin",
+          "type": "pubkey"
+        }
+      ]
     },
     {
       "name": "initialize_market",
       "docs": [
-        "Create a soft-liquidation perpetual market and seed initial LP collateral."
+        "Admin: create a market with its vault and LP pool, seeded with LP capital."
       ],
       "discriminator": [
         35,
@@ -404,9 +348,39 @@
       ],
       "accounts": [
         {
-          "name": "authority",
+          "name": "admin",
           "writable": true,
-          "signer": true
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -435,13 +409,16 @@
               },
               {
                 "kind": "arg",
-                "path": "symbol"
+                "path": "params.symbol"
               }
             ]
           }
         },
         {
-          "name": "collateral_mint"
+          "name": "collateral_mint",
+          "relations": [
+            "config"
+          ]
         },
         {
           "name": "vault",
@@ -475,8 +452,46 @@
           }
         },
         {
-          "name": "authority_collateral",
+          "name": "admin_collateral",
           "writable": true
+        },
+        {
+          "name": "admin_lp_position",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  108,
+                  112
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "oracle",
+          "docs": [
+            "id in the handler. Manual markets: ignored."
+          ]
         },
         {
           "name": "system_program",
@@ -485,32 +500,16 @@
         {
           "name": "token_program",
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        },
-        {
-          "name": "rent",
-          "address": "SysvarRent111111111111111111111111111111111"
         }
       ],
       "args": [
         {
-          "name": "symbol",
-          "type": "string"
-        },
-        {
-          "name": "initial_price",
-          "type": "u64"
-        },
-        {
-          "name": "rebalance_fee_bps",
-          "type": "u16"
-        },
-        {
-          "name": "max_leverage_bps",
-          "type": "u32"
-        },
-        {
-          "name": "initial_lp_usdc",
-          "type": "u64"
+          "name": "params",
+          "type": {
+            "defined": {
+              "name": "InitializeMarketParams"
+            }
+          }
         }
       ]
     },
@@ -534,6 +533,33 @@
           "name": "owner",
           "writable": true,
           "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -651,6 +677,10 @@
         {
           "name": "band_high",
           "type": "u64"
+        },
+        {
+          "name": "price_limit",
+          "type": "u64"
         }
       ]
     },
@@ -755,9 +785,376 @@
       "args": []
     },
     {
+      "name": "set_admin",
+      "docs": [
+        "Admin: hand the admin role to a new key (both sign)."
+      ],
+      "discriminator": [
+        251,
+        163,
+        0,
+        52,
+        91,
+        194,
+        187,
+        92
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "new_admin",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "set_paused",
+      "docs": [
+        "Admin: pause or resume new positions and LP deposits protocol-wide."
+      ],
+      "discriminator": [
+        91,
+        60,
+        125,
+        192,
+        176,
+        225,
+        166,
+        218
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "settle_empty_position",
+      "docs": [
+        "Permissionless: settle a position with no equity left so its collateral reaches LPs."
+      ],
+      "discriminator": [
+        199,
+        199,
+        6,
+        6,
+        172,
+        92,
+        219,
+        153
+      ],
+      "accounts": [
+        {
+          "name": "keeper",
+          "signer": true
+        },
+        {
+          "name": "market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.symbol",
+                "account": "PerpMarket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "position",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "position.owner",
+                "account": "BandPosition"
+              },
+              {
+                "kind": "account",
+                "path": "position.position_id",
+                "account": "BandPosition"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "sync_price",
+      "docs": [
+        "Permissionless: copy a newer Pyth price into the market."
+      ],
+      "discriminator": [
+        172,
+        79,
+        250,
+        124,
+        3,
+        6,
+        12,
+        32
+      ],
+      "accounts": [
+        {
+          "name": "market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.symbol",
+                "account": "PerpMarket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "oracle"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "update_market",
+      "docs": [
+        "Admin: tune a market's fees, leverage, caps, oracle tolerances or pause it."
+      ],
+      "discriminator": [
+        153,
+        39,
+        2,
+        197,
+        179,
+        50,
+        199,
+        217
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.symbol",
+                "account": "PerpMarket"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "params",
+          "type": {
+            "defined": {
+              "name": "UpdateMarketParams"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "update_oracle_price",
       "docs": [
-        "Update mark/oracle price for the perpetual market."
+        "Admin, manual-oracle builds only: set the mark price of a manual market."
       ],
       "discriminator": [
         14,
@@ -771,8 +1168,38 @@
       ],
       "accounts": [
         {
-          "name": "authority",
-          "signer": true
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -818,7 +1245,7 @@
     {
       "name": "withdraw_lp",
       "docs": [
-        "Burn LP shares for their pro-rata share of LP collateral, subject to the open-interest reserve."
+        "Burn LP shares for their value, subject to the open-interest reserve."
       ],
       "discriminator": [
         225,
@@ -865,39 +1292,6 @@
                 "kind": "account",
                 "path": "market.symbol",
                 "account": "PerpMarket"
-              }
-            ]
-          }
-        },
-        {
-          "name": "lp_pool",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  119,
-                  105,
-                  99,
-                  107,
-                  108,
-                  101,
-                  115,
-                  115,
-                  95,
-                  108,
-                  112,
-                  95,
-                  112,
-                  111,
-                  111,
-                  108
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
               }
             ]
           }
@@ -951,6 +1345,10 @@
         {
           "name": "shares",
           "type": "u64"
+        },
+        {
+          "name": "min_amount_out",
+          "type": "u64"
         }
       ]
     }
@@ -967,19 +1365,6 @@
         77,
         110,
         42
-      ]
-    },
-    {
-      "name": "LpPool",
-      "discriminator": [
-        185,
-        127,
-        131,
-        141,
-        197,
-        198,
-        170,
-        147
       ]
     },
     {
@@ -1007,6 +1392,19 @@
         55,
         247
       ]
+    },
+    {
+      "name": "ProtocolConfig",
+      "discriminator": [
+        207,
+        91,
+        250,
+        28,
+        152,
+        179,
+        215,
+        209
+      ]
     }
   ],
   "events": [
@@ -1021,6 +1419,19 @@
         210,
         247,
         160
+      ]
+    },
+    {
+      "name": "ConfigUpdated",
+      "discriminator": [
+        40,
+        241,
+        230,
+        122,
+        11,
+        19,
+        198,
+        194
       ]
     },
     {
@@ -1047,6 +1458,19 @@
         238,
         51,
         153
+      ]
+    },
+    {
+      "name": "MarketUpdated",
+      "discriminator": [
+        170,
+        51,
+        74,
+        147,
+        116,
+        168,
+        217,
+        251
       ]
     },
     {
@@ -1090,7 +1514,7 @@
     {
       "code": 6002,
       "name": "SymbolTooLong",
-      "msg": "Symbol exceeds maximum length"
+      "msg": "Symbol must be 1-16 bytes"
     },
     {
       "code": 6003,
@@ -1125,7 +1549,7 @@
     {
       "code": 6009,
       "name": "InsufficientVaultLiquidity",
-      "msg": "Insufficient LP vault liquidity for payout"
+      "msg": "Insufficient vault liquidity for payout"
     },
     {
       "code": 6010,
@@ -1140,12 +1564,97 @@
     {
       "code": 6012,
       "name": "LpReserveBreached",
-      "msg": "Withdrawal would leave the LP vault below its open-interest reserve"
+      "msg": "Withdrawal would leave LP capital below the open-interest reserve"
     },
     {
       "code": 6013,
       "name": "LpPoolInsolvent",
-      "msg": "LP pool has outstanding shares but no collateral"
+      "msg": "LP pool has outstanding shares but no value"
+    },
+    {
+      "code": 6014,
+      "name": "ProtocolPaused",
+      "msg": "Protocol is paused for new positions and deposits"
+    },
+    {
+      "code": 6015,
+      "name": "MarketPaused",
+      "msg": "Market is paused for new positions and deposits"
+    },
+    {
+      "code": 6016,
+      "name": "StalePrice",
+      "msg": "Oracle price is too old; refresh it before trading"
+    },
+    {
+      "code": 6017,
+      "name": "OracleMismatch",
+      "msg": "Oracle account does not match this market"
+    },
+    {
+      "code": 6018,
+      "name": "OracleInvalid",
+      "msg": "Oracle account data is invalid"
+    },
+    {
+      "code": 6019,
+      "name": "OracleNotVerified",
+      "msg": "Oracle update is not fully verified"
+    },
+    {
+      "code": 6020,
+      "name": "OracleConfidenceTooWide",
+      "msg": "Oracle confidence interval is too wide"
+    },
+    {
+      "code": 6021,
+      "name": "ManualOracleDisabled",
+      "msg": "This build does not allow admin-set prices"
+    },
+    {
+      "code": 6022,
+      "name": "InvalidMarketParams",
+      "msg": "Market parameters are out of bounds"
+    },
+    {
+      "code": 6023,
+      "name": "InvalidCollateralMint",
+      "msg": "Collateral mint must be the protocol's 6-decimal collateral token"
+    },
+    {
+      "code": 6024,
+      "name": "PositionTooLarge",
+      "msg": "Position exceeds the market's maximum size"
+    },
+    {
+      "code": 6025,
+      "name": "OpenInterestCapExceeded",
+      "msg": "Not enough LP capital to back this much open interest"
+    },
+    {
+      "code": 6026,
+      "name": "LpCapExceeded",
+      "msg": "Deposit would exceed the LP vault cap"
+    },
+    {
+      "code": 6027,
+      "name": "PriceLimitExceeded",
+      "msg": "Mark price moved past your price limit"
+    },
+    {
+      "code": 6028,
+      "name": "SlippageExceeded",
+      "msg": "Result is below your minimum"
+    },
+    {
+      "code": 6029,
+      "name": "BandTooNarrow",
+      "msg": "Band is narrower than the 0.5% minimum width"
+    },
+    {
+      "code": 6030,
+      "name": "PositionNotEmpty",
+      "msg": "Position still has equity; only its owner can close it"
     }
   ],
   "types": [
@@ -1177,7 +1686,7 @@
           {
             "name": "equity",
             "docs": [
-              "Live equity while open; the final settled payout once closed."
+              "Equity at the last settlement while open; the final payout once closed."
             ],
             "type": "u64"
           },
@@ -1223,8 +1732,20 @@
             "type": "u64"
           },
           {
+            "name": "taker_fees_paid",
+            "type": "u64"
+          },
+          {
             "name": "rebalance_ticks",
             "type": "u32"
+          },
+          {
+            "name": "opened_at",
+            "type": "i64"
+          },
+          {
+            "name": "closed_at",
+            "type": "i64"
           },
           {
             "name": "is_open",
@@ -1282,6 +1803,104 @@
       }
     },
     {
+      "name": "ConfigUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "InitializeMarketParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "symbol",
+            "type": "string"
+          },
+          {
+            "name": "oracle_source",
+            "type": {
+              "defined": {
+                "name": "OracleSource"
+              }
+            }
+          },
+          {
+            "name": "pyth_feed_id",
+            "docs": [
+              "Pyth feed id (ignored for manual markets)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "initial_price",
+            "docs": [
+              "Starting price for manual markets (ignored for Pyth, which reads the oracle)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "max_price_age_secs",
+            "type": "u32"
+          },
+          {
+            "name": "max_conf_bps",
+            "type": "u16"
+          },
+          {
+            "name": "rebalance_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "taker_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_leverage_bps",
+            "type": "u32"
+          },
+          {
+            "name": "min_lp_reserve_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_position_notional",
+            "type": "u64"
+          },
+          {
+            "name": "max_open_notional",
+            "type": "u64"
+          },
+          {
+            "name": "max_lp_collateral",
+            "type": "u64"
+          },
+          {
+            "name": "initial_lp_usdc",
+            "docs": [
+              "Admin's seed LP capital. `DEAD_LP_SHARES` of it is locked forever."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
       "name": "LpDeposited",
       "type": {
         "kind": "struct",
@@ -1314,32 +1933,9 @@
       }
     },
     {
-      "name": "LpPool",
-      "docs": [
-        "Share ledger for a market's LP vault. Kept in its own PDA so `PerpMarket`'s layout is unchanged."
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "market",
-            "type": "pubkey"
-          },
-          {
-            "name": "total_shares",
-            "type": "u64"
-          },
-          {
-            "name": "bump",
-            "type": "u8"
-          }
-        ]
-      }
-    },
-    {
       "name": "LpPosition",
       "docs": [
-        "One provider's claim on a market's LP vault, priced at `total_lp_collateral / total_shares`."
+        "One provider's claim on a market's LP pool, priced at LP value / total shares."
       ],
       "type": {
         "kind": "struct",
@@ -1404,14 +2000,80 @@
       }
     },
     {
-      "name": "PerpMarket",
+      "name": "MarketUpdated",
       "type": {
         "kind": "struct",
         "fields": [
           {
-            "name": "authority",
+            "name": "market",
             "type": "pubkey"
           },
+          {
+            "name": "symbol",
+            "type": "string"
+          },
+          {
+            "name": "rebalance_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "taker_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_leverage_bps",
+            "type": "u32"
+          },
+          {
+            "name": "min_lp_reserve_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_position_notional",
+            "type": "u64"
+          },
+          {
+            "name": "max_open_notional",
+            "type": "u64"
+          },
+          {
+            "name": "max_lp_collateral",
+            "type": "u64"
+          },
+          {
+            "name": "max_price_age_secs",
+            "type": "u32"
+          },
+          {
+            "name": "max_conf_bps",
+            "type": "u16"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "OracleSource",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Manual"
+          },
+          {
+            "name": "Pyth"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PerpMarket",
+      "type": {
+        "kind": "struct",
+        "fields": [
           {
             "name": "collateral_mint",
             "type": "pubkey"
@@ -1425,6 +2087,44 @@
             "type": "string"
           },
           {
+            "name": "oracle_source",
+            "type": {
+              "defined": {
+                "name": "OracleSource"
+              }
+            }
+          },
+          {
+            "name": "oracle",
+            "docs": [
+              "Pyth price account (Pubkey::default() for manual markets)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "pyth_feed_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "max_price_age_secs",
+            "docs": [
+              "Trades, rebalances and LP actions need a mark price at most this old (Pyth markets)."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "max_conf_bps",
+            "docs": [
+              "Pyth updates whose confidence exceeds this share of the price are ignored."
+            ],
+            "type": "u16"
+          },
+          {
             "name": "mark_price",
             "docs": [
               "Mark price in 6-decimal USD (e.g. $200.00 = 200_000_000)."
@@ -1433,10 +2133,88 @@
           },
           {
             "name": "last_update_ts",
+            "docs": [
+              "Publish time of `mark_price` (Pyth) or when the admin set it (manual)."
+            ],
             "type": "i64"
           },
           {
+            "name": "rebalance_fee_bps",
+            "docs": [
+              "Fee in bps on notional traded when the keeper resizes a position along its band."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "taker_fee_bps",
+            "docs": [
+              "Fee in bps on notional when opening and closing."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "max_leverage_bps",
+            "docs": [
+              "Max leverage in bps (e.g. 150_000 = 15x)."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "min_lp_reserve_bps",
+            "docs": [
+              "LP capital that must back open interest: realized LP collateral must stay at least this",
+              "share of the larger side's full-size notional, for new positions and for withdrawals."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "max_position_notional",
+            "docs": [
+              "0 = no limit."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "max_open_notional",
+            "docs": [
+              "Cap on the larger side's full-size notional. 0 = no limit."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "max_lp_collateral",
+            "docs": [
+              "Cap on realized LP collateral accepted by deposits. 0 = no limit."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "paused",
+            "docs": [
+              "Blocks new positions and deposits on this market."
+            ],
+            "type": "bool"
+          },
+          {
             "name": "total_lp_collateral",
+            "docs": [
+              "LP cash: seed + deposits + settled trader losses and fees - settled profits - withdrawals."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_lp_shares",
+            "type": "u64"
+          },
+          {
+            "name": "total_open_collateral",
+            "type": "u64"
+          },
+          {
+            "name": "total_open_equity",
+            "docs": [
+              "Sum of open positions' last-settled equity."
+            ],
             "type": "u64"
           },
           {
@@ -1445,6 +2223,29 @@
           },
           {
             "name": "total_short_qty",
+            "type": "u64"
+          },
+          {
+            "name": "total_long_max_qty",
+            "docs": [
+              "Sum of open positions' full (w = 100%) size; what the book can grow back to."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_short_max_qty",
+            "type": "u64"
+          },
+          {
+            "name": "long_settled_notional",
+            "docs": [
+              "Sum of active_qty * last_mark_price per side, so PnL accrued since each position's last",
+              "settlement can be valued at the current mark without iterating positions."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "short_settled_notional",
             "type": "u64"
           },
           {
@@ -1460,18 +2261,8 @@
             "type": "u64"
           },
           {
-            "name": "rebalance_fee_bps",
-            "docs": [
-              "Rebalance spread fee in bps paid on delta notional during band scaling."
-            ],
-            "type": "u16"
-          },
-          {
-            "name": "max_leverage_bps",
-            "docs": [
-              "Max leverage in bps (e.g. 150_000 = 15x)."
-            ],
-            "type": "u32"
+            "name": "total_fees_collected",
+            "type": "u64"
           },
           {
             "name": "bump",
@@ -1503,6 +2294,10 @@
           },
           {
             "name": "final_payout",
+            "type": "u64"
+          },
+          {
+            "name": "fee_paid",
             "type": "u64"
           },
           {
@@ -1552,6 +2347,123 @@
           {
             "name": "band_high",
             "type": "u64"
+          },
+          {
+            "name": "fee_paid",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ProtocolConfig",
+      "docs": [
+        "Protocol-wide settings. Created once by the program's upgrade authority."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "docs": [
+              "Creates markets, tunes their risk parameters and pauses new risk."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "collateral_mint",
+            "docs": [
+              "The only token every market may use as collateral (USDC on mainnet)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "paused",
+            "docs": [
+              "Blocks opening positions and LP deposits everywhere. Closing, rebalancing and LP",
+              "withdrawals always stay available."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "manual_oracle_enabled",
+            "docs": [
+              "True when this binary was built with the `manual-oracle` feature. Never true on mainnet;",
+              "kept on-chain so anyone can check which build is deployed."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "UpdateMarketParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "rebalance_fee_bps",
+            "type": {
+              "option": "u16"
+            }
+          },
+          {
+            "name": "taker_fee_bps",
+            "type": {
+              "option": "u16"
+            }
+          },
+          {
+            "name": "max_leverage_bps",
+            "type": {
+              "option": "u32"
+            }
+          },
+          {
+            "name": "min_lp_reserve_bps",
+            "type": {
+              "option": "u16"
+            }
+          },
+          {
+            "name": "max_position_notional",
+            "type": {
+              "option": "u64"
+            }
+          },
+          {
+            "name": "max_open_notional",
+            "type": {
+              "option": "u64"
+            }
+          },
+          {
+            "name": "max_lp_collateral",
+            "type": {
+              "option": "u64"
+            }
+          },
+          {
+            "name": "max_price_age_secs",
+            "type": {
+              "option": "u32"
+            }
+          },
+          {
+            "name": "max_conf_bps",
+            "type": {
+              "option": "u16"
+            }
+          },
+          {
+            "name": "paused",
+            "type": {
+              "option": "bool"
+            }
           }
         ]
       }

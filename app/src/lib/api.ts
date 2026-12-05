@@ -13,7 +13,7 @@ export async function readJson(req: Request): Promise<JsonBody> {
   }
 }
 
-/** Optional connected-wallet address. Absent means the server's demo trader. */
+/** Optional connected-wallet address. Absent means the server's demo trader (off mainnet only). */
 export function parseWallet(value: unknown): PublicKey | undefined {
   if (value === undefined || value === null || value === "") return undefined;
   if (typeof value !== "string") throw new RequestError("wallet must be a base58 public key");

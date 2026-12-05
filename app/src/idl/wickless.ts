@@ -128,7 +128,7 @@ export type Wickless = {
     {
       "name": "depositLp",
       "docs": [
-        "Add LP collateral to back net trader profits and earn band-rebalancing spreads."
+        "Add LP capital; shares are minted at the pool's value at mark."
       ],
       "discriminator": [
         83,
@@ -145,6 +145,33 @@ export type Wickless = {
           "name": "provider",
           "writable": true,
           "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -175,39 +202,6 @@ export type Wickless = {
                 "kind": "account",
                 "path": "market.symbol",
                 "account": "perpMarket"
-              }
-            ]
-          }
-        },
-        {
-          "name": "lpPool",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  119,
-                  105,
-                  99,
-                  107,
-                  108,
-                  101,
-                  115,
-                  115,
-                  95,
-                  108,
-                  112,
-                  95,
-                  112,
-                  111,
-                  111,
-                  108
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
               }
             ]
           }
@@ -265,64 +259,36 @@ export type Wickless = {
         {
           "name": "amountUsdc",
           "type": "u64"
+        },
+        {
+          "name": "minSharesOut",
+          "type": "u64"
         }
       ]
     },
     {
-      "name": "initializeLpPool",
+      "name": "initializeConfig",
       "docs": [
-        "Create the LP share ledger for a market, crediting the authority for the seed collateral."
+        "One-time setup by the program's upgrade authority: admin key and collateral mint."
       ],
       "discriminator": [
-        242,
-        64,
+        208,
+        127,
+        21,
         1,
-        222,
-        142,
-        46,
-        204,
-        227
+        194,
+        190,
+        196,
+        70
       ],
       "accounts": [
         {
-          "name": "authority",
+          "name": "upgradeAuthority",
           "writable": true,
           "signer": true
         },
         {
-          "name": "market",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  119,
-                  105,
-                  99,
-                  107,
-                  108,
-                  101,
-                  115,
-                  115,
-                  95,
-                  109,
-                  97,
-                  114,
-                  107,
-                  101,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market.symbol",
-                "account": "perpMarket"
-              }
-            ]
-          }
-        },
-        {
-          "name": "lpPool",
+          "name": "config",
           "writable": true,
           "pda": {
             "seeds": [
@@ -338,65 +304,43 @@ export type Wickless = {
                   115,
                   115,
                   95,
-                  108,
-                  112,
-                  95,
-                  112,
+                  99,
                   111,
-                  111,
-                  108
+                  110,
+                  102,
+                  105,
+                  103
                 ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
               }
             ]
           }
         },
         {
-          "name": "authorityLpPosition",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  119,
-                  105,
-                  99,
-                  107,
-                  108,
-                  101,
-                  115,
-                  115,
-                  95,
-                  108,
-                  112
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
-              },
-              {
-                "kind": "account",
-                "path": "authority"
-              }
-            ]
-          }
+          "name": "collateralMint"
+        },
+        {
+          "name": "program",
+          "address": "AR1hu1Kswg8EconWhFgpR6CZzSRUMrb8hWqZ7yiR1tWH"
+        },
+        {
+          "name": "programData"
         },
         {
           "name": "systemProgram",
           "address": "11111111111111111111111111111111"
         }
       ],
-      "args": []
+      "args": [
+        {
+          "name": "admin",
+          "type": "pubkey"
+        }
+      ]
     },
     {
       "name": "initializeMarket",
       "docs": [
-        "Create a soft-liquidation perpetual market and seed initial LP collateral."
+        "Admin: create a market with its vault and LP pool, seeded with LP capital."
       ],
       "discriminator": [
         35,
@@ -410,9 +354,39 @@ export type Wickless = {
       ],
       "accounts": [
         {
-          "name": "authority",
+          "name": "admin",
           "writable": true,
-          "signer": true
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -441,13 +415,16 @@ export type Wickless = {
               },
               {
                 "kind": "arg",
-                "path": "symbol"
+                "path": "params.symbol"
               }
             ]
           }
         },
         {
-          "name": "collateralMint"
+          "name": "collateralMint",
+          "relations": [
+            "config"
+          ]
         },
         {
           "name": "vault",
@@ -481,8 +458,46 @@ export type Wickless = {
           }
         },
         {
-          "name": "authorityCollateral",
+          "name": "adminCollateral",
           "writable": true
+        },
+        {
+          "name": "adminLpPosition",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  108,
+                  112
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "oracle",
+          "docs": [
+            "id in the handler. Manual markets: ignored."
+          ]
         },
         {
           "name": "systemProgram",
@@ -491,32 +506,16 @@ export type Wickless = {
         {
           "name": "tokenProgram",
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        },
-        {
-          "name": "rent",
-          "address": "SysvarRent111111111111111111111111111111111"
         }
       ],
       "args": [
         {
-          "name": "symbol",
-          "type": "string"
-        },
-        {
-          "name": "initialPrice",
-          "type": "u64"
-        },
-        {
-          "name": "rebalanceFeeBps",
-          "type": "u16"
-        },
-        {
-          "name": "maxLeverageBps",
-          "type": "u32"
-        },
-        {
-          "name": "initialLpUsdc",
-          "type": "u64"
+          "name": "params",
+          "type": {
+            "defined": {
+              "name": "initializeMarketParams"
+            }
+          }
         }
       ]
     },
@@ -540,6 +539,33 @@ export type Wickless = {
           "name": "owner",
           "writable": true,
           "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -657,6 +683,10 @@ export type Wickless = {
         {
           "name": "bandHigh",
           "type": "u64"
+        },
+        {
+          "name": "priceLimit",
+          "type": "u64"
         }
       ]
     },
@@ -761,9 +791,376 @@ export type Wickless = {
       "args": []
     },
     {
+      "name": "setAdmin",
+      "docs": [
+        "Admin: hand the admin role to a new key (both sign)."
+      ],
+      "discriminator": [
+        251,
+        163,
+        0,
+        52,
+        91,
+        194,
+        187,
+        92
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "newAdmin",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "setPaused",
+      "docs": [
+        "Admin: pause or resume new positions and LP deposits protocol-wide."
+      ],
+      "discriminator": [
+        91,
+        60,
+        125,
+        192,
+        176,
+        225,
+        166,
+        218
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "settleEmptyPosition",
+      "docs": [
+        "Permissionless: settle a position with no equity left so its collateral reaches LPs."
+      ],
+      "discriminator": [
+        199,
+        199,
+        6,
+        6,
+        172,
+        92,
+        219,
+        153
+      ],
+      "accounts": [
+        {
+          "name": "keeper",
+          "signer": true
+        },
+        {
+          "name": "market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.symbol",
+                "account": "perpMarket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "position",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "position.owner",
+                "account": "bandPosition"
+              },
+              {
+                "kind": "account",
+                "path": "position.position_id",
+                "account": "bandPosition"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "syncPrice",
+      "docs": [
+        "Permissionless: copy a newer Pyth price into the market."
+      ],
+      "discriminator": [
+        172,
+        79,
+        250,
+        124,
+        3,
+        6,
+        12,
+        32
+      ],
+      "accounts": [
+        {
+          "name": "market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.symbol",
+                "account": "perpMarket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "oracle"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "updateMarket",
+      "docs": [
+        "Admin: tune a market's fees, leverage, caps, oracle tolerances or pause it."
+      ],
+      "discriminator": [
+        153,
+        39,
+        2,
+        197,
+        179,
+        50,
+        199,
+        217
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.symbol",
+                "account": "perpMarket"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "params",
+          "type": {
+            "defined": {
+              "name": "updateMarketParams"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "updateOraclePrice",
       "docs": [
-        "Update mark/oracle price for the perpetual market."
+        "Admin, manual-oracle builds only: set the mark price of a manual market."
       ],
       "discriminator": [
         14,
@@ -777,8 +1174,38 @@ export type Wickless = {
       ],
       "accounts": [
         {
-          "name": "authority",
-          "signer": true
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  99,
+                  107,
+                  108,
+                  101,
+                  115,
+                  115,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -824,7 +1251,7 @@ export type Wickless = {
     {
       "name": "withdrawLp",
       "docs": [
-        "Burn LP shares for their pro-rata share of LP collateral, subject to the open-interest reserve."
+        "Burn LP shares for their value, subject to the open-interest reserve."
       ],
       "discriminator": [
         225,
@@ -871,39 +1298,6 @@ export type Wickless = {
                 "kind": "account",
                 "path": "market.symbol",
                 "account": "perpMarket"
-              }
-            ]
-          }
-        },
-        {
-          "name": "lpPool",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  119,
-                  105,
-                  99,
-                  107,
-                  108,
-                  101,
-                  115,
-                  115,
-                  95,
-                  108,
-                  112,
-                  95,
-                  112,
-                  111,
-                  111,
-                  108
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "market"
               }
             ]
           }
@@ -957,6 +1351,10 @@ export type Wickless = {
         {
           "name": "shares",
           "type": "u64"
+        },
+        {
+          "name": "minAmountOut",
+          "type": "u64"
         }
       ]
     }
@@ -973,19 +1371,6 @@ export type Wickless = {
         77,
         110,
         42
-      ]
-    },
-    {
-      "name": "lpPool",
-      "discriminator": [
-        185,
-        127,
-        131,
-        141,
-        197,
-        198,
-        170,
-        147
       ]
     },
     {
@@ -1013,6 +1398,19 @@ export type Wickless = {
         55,
         247
       ]
+    },
+    {
+      "name": "protocolConfig",
+      "discriminator": [
+        207,
+        91,
+        250,
+        28,
+        152,
+        179,
+        215,
+        209
+      ]
     }
   ],
   "events": [
@@ -1027,6 +1425,19 @@ export type Wickless = {
         210,
         247,
         160
+      ]
+    },
+    {
+      "name": "configUpdated",
+      "discriminator": [
+        40,
+        241,
+        230,
+        122,
+        11,
+        19,
+        198,
+        194
       ]
     },
     {
@@ -1053,6 +1464,19 @@ export type Wickless = {
         238,
         51,
         153
+      ]
+    },
+    {
+      "name": "marketUpdated",
+      "discriminator": [
+        170,
+        51,
+        74,
+        147,
+        116,
+        168,
+        217,
+        251
       ]
     },
     {
@@ -1096,7 +1520,7 @@ export type Wickless = {
     {
       "code": 6002,
       "name": "symbolTooLong",
-      "msg": "Symbol exceeds maximum length"
+      "msg": "Symbol must be 1-16 bytes"
     },
     {
       "code": 6003,
@@ -1131,7 +1555,7 @@ export type Wickless = {
     {
       "code": 6009,
       "name": "insufficientVaultLiquidity",
-      "msg": "Insufficient LP vault liquidity for payout"
+      "msg": "Insufficient vault liquidity for payout"
     },
     {
       "code": 6010,
@@ -1146,12 +1570,97 @@ export type Wickless = {
     {
       "code": 6012,
       "name": "lpReserveBreached",
-      "msg": "Withdrawal would leave the LP vault below its open-interest reserve"
+      "msg": "Withdrawal would leave LP capital below the open-interest reserve"
     },
     {
       "code": 6013,
       "name": "lpPoolInsolvent",
-      "msg": "LP pool has outstanding shares but no collateral"
+      "msg": "LP pool has outstanding shares but no value"
+    },
+    {
+      "code": 6014,
+      "name": "protocolPaused",
+      "msg": "Protocol is paused for new positions and deposits"
+    },
+    {
+      "code": 6015,
+      "name": "marketPaused",
+      "msg": "Market is paused for new positions and deposits"
+    },
+    {
+      "code": 6016,
+      "name": "stalePrice",
+      "msg": "Oracle price is too old; refresh it before trading"
+    },
+    {
+      "code": 6017,
+      "name": "oracleMismatch",
+      "msg": "Oracle account does not match this market"
+    },
+    {
+      "code": 6018,
+      "name": "oracleInvalid",
+      "msg": "Oracle account data is invalid"
+    },
+    {
+      "code": 6019,
+      "name": "oracleNotVerified",
+      "msg": "Oracle update is not fully verified"
+    },
+    {
+      "code": 6020,
+      "name": "oracleConfidenceTooWide",
+      "msg": "Oracle confidence interval is too wide"
+    },
+    {
+      "code": 6021,
+      "name": "manualOracleDisabled",
+      "msg": "This build does not allow admin-set prices"
+    },
+    {
+      "code": 6022,
+      "name": "invalidMarketParams",
+      "msg": "Market parameters are out of bounds"
+    },
+    {
+      "code": 6023,
+      "name": "invalidCollateralMint",
+      "msg": "Collateral mint must be the protocol's 6-decimal collateral token"
+    },
+    {
+      "code": 6024,
+      "name": "positionTooLarge",
+      "msg": "Position exceeds the market's maximum size"
+    },
+    {
+      "code": 6025,
+      "name": "openInterestCapExceeded",
+      "msg": "Not enough LP capital to back this much open interest"
+    },
+    {
+      "code": 6026,
+      "name": "lpCapExceeded",
+      "msg": "Deposit would exceed the LP vault cap"
+    },
+    {
+      "code": 6027,
+      "name": "priceLimitExceeded",
+      "msg": "Mark price moved past your price limit"
+    },
+    {
+      "code": 6028,
+      "name": "slippageExceeded",
+      "msg": "Result is below your minimum"
+    },
+    {
+      "code": 6029,
+      "name": "bandTooNarrow",
+      "msg": "Band is narrower than the 0.5% minimum width"
+    },
+    {
+      "code": 6030,
+      "name": "positionNotEmpty",
+      "msg": "Position still has equity; only its owner can close it"
     }
   ],
   "types": [
@@ -1183,7 +1692,7 @@ export type Wickless = {
           {
             "name": "equity",
             "docs": [
-              "Live equity while open; the final settled payout once closed."
+              "Equity at the last settlement while open; the final payout once closed."
             ],
             "type": "u64"
           },
@@ -1229,8 +1738,20 @@ export type Wickless = {
             "type": "u64"
           },
           {
+            "name": "takerFeesPaid",
+            "type": "u64"
+          },
+          {
             "name": "rebalanceTicks",
             "type": "u32"
+          },
+          {
+            "name": "openedAt",
+            "type": "i64"
+          },
+          {
+            "name": "closedAt",
+            "type": "i64"
           },
           {
             "name": "isOpen",
@@ -1288,6 +1809,104 @@ export type Wickless = {
       }
     },
     {
+      "name": "configUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "initializeMarketParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "symbol",
+            "type": "string"
+          },
+          {
+            "name": "oracleSource",
+            "type": {
+              "defined": {
+                "name": "oracleSource"
+              }
+            }
+          },
+          {
+            "name": "pythFeedId",
+            "docs": [
+              "Pyth feed id (ignored for manual markets)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "initialPrice",
+            "docs": [
+              "Starting price for manual markets (ignored for Pyth, which reads the oracle)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "maxPriceAgeSecs",
+            "type": "u32"
+          },
+          {
+            "name": "maxConfBps",
+            "type": "u16"
+          },
+          {
+            "name": "rebalanceFeeBps",
+            "type": "u16"
+          },
+          {
+            "name": "takerFeeBps",
+            "type": "u16"
+          },
+          {
+            "name": "maxLeverageBps",
+            "type": "u32"
+          },
+          {
+            "name": "minLpReserveBps",
+            "type": "u16"
+          },
+          {
+            "name": "maxPositionNotional",
+            "type": "u64"
+          },
+          {
+            "name": "maxOpenNotional",
+            "type": "u64"
+          },
+          {
+            "name": "maxLpCollateral",
+            "type": "u64"
+          },
+          {
+            "name": "initialLpUsdc",
+            "docs": [
+              "Admin's seed LP capital. `DEAD_LP_SHARES` of it is locked forever."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
       "name": "lpDeposited",
       "type": {
         "kind": "struct",
@@ -1320,32 +1939,9 @@ export type Wickless = {
       }
     },
     {
-      "name": "lpPool",
-      "docs": [
-        "Share ledger for a market's LP vault. Kept in its own PDA so `PerpMarket`'s layout is unchanged."
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "market",
-            "type": "pubkey"
-          },
-          {
-            "name": "totalShares",
-            "type": "u64"
-          },
-          {
-            "name": "bump",
-            "type": "u8"
-          }
-        ]
-      }
-    },
-    {
       "name": "lpPosition",
       "docs": [
-        "One provider's claim on a market's LP vault, priced at `total_lp_collateral / total_shares`."
+        "One provider's claim on a market's LP pool, priced at LP value / total shares."
       ],
       "type": {
         "kind": "struct",
@@ -1410,14 +2006,80 @@ export type Wickless = {
       }
     },
     {
-      "name": "perpMarket",
+      "name": "marketUpdated",
       "type": {
         "kind": "struct",
         "fields": [
           {
-            "name": "authority",
+            "name": "market",
             "type": "pubkey"
           },
+          {
+            "name": "symbol",
+            "type": "string"
+          },
+          {
+            "name": "rebalanceFeeBps",
+            "type": "u16"
+          },
+          {
+            "name": "takerFeeBps",
+            "type": "u16"
+          },
+          {
+            "name": "maxLeverageBps",
+            "type": "u32"
+          },
+          {
+            "name": "minLpReserveBps",
+            "type": "u16"
+          },
+          {
+            "name": "maxPositionNotional",
+            "type": "u64"
+          },
+          {
+            "name": "maxOpenNotional",
+            "type": "u64"
+          },
+          {
+            "name": "maxLpCollateral",
+            "type": "u64"
+          },
+          {
+            "name": "maxPriceAgeSecs",
+            "type": "u32"
+          },
+          {
+            "name": "maxConfBps",
+            "type": "u16"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "oracleSource",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "manual"
+          },
+          {
+            "name": "pyth"
+          }
+        ]
+      }
+    },
+    {
+      "name": "perpMarket",
+      "type": {
+        "kind": "struct",
+        "fields": [
           {
             "name": "collateralMint",
             "type": "pubkey"
@@ -1431,6 +2093,44 @@ export type Wickless = {
             "type": "string"
           },
           {
+            "name": "oracleSource",
+            "type": {
+              "defined": {
+                "name": "oracleSource"
+              }
+            }
+          },
+          {
+            "name": "oracle",
+            "docs": [
+              "Pyth price account (Pubkey::default() for manual markets)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "pythFeedId",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "maxPriceAgeSecs",
+            "docs": [
+              "Trades, rebalances and LP actions need a mark price at most this old (Pyth markets)."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "maxConfBps",
+            "docs": [
+              "Pyth updates whose confidence exceeds this share of the price are ignored."
+            ],
+            "type": "u16"
+          },
+          {
             "name": "markPrice",
             "docs": [
               "Mark price in 6-decimal USD (e.g. $200.00 = 200_000_000)."
@@ -1439,10 +2139,88 @@ export type Wickless = {
           },
           {
             "name": "lastUpdateTs",
+            "docs": [
+              "Publish time of `mark_price` (Pyth) or when the admin set it (manual)."
+            ],
             "type": "i64"
           },
           {
+            "name": "rebalanceFeeBps",
+            "docs": [
+              "Fee in bps on notional traded when the keeper resizes a position along its band."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "takerFeeBps",
+            "docs": [
+              "Fee in bps on notional when opening and closing."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "maxLeverageBps",
+            "docs": [
+              "Max leverage in bps (e.g. 150_000 = 15x)."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "minLpReserveBps",
+            "docs": [
+              "LP capital that must back open interest: realized LP collateral must stay at least this",
+              "share of the larger side's full-size notional, for new positions and for withdrawals."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "maxPositionNotional",
+            "docs": [
+              "0 = no limit."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "maxOpenNotional",
+            "docs": [
+              "Cap on the larger side's full-size notional. 0 = no limit."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "maxLpCollateral",
+            "docs": [
+              "Cap on realized LP collateral accepted by deposits. 0 = no limit."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "paused",
+            "docs": [
+              "Blocks new positions and deposits on this market."
+            ],
+            "type": "bool"
+          },
+          {
             "name": "totalLpCollateral",
+            "docs": [
+              "LP cash: seed + deposits + settled trader losses and fees - settled profits - withdrawals."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "totalLpShares",
+            "type": "u64"
+          },
+          {
+            "name": "totalOpenCollateral",
+            "type": "u64"
+          },
+          {
+            "name": "totalOpenEquity",
+            "docs": [
+              "Sum of open positions' last-settled equity."
+            ],
             "type": "u64"
           },
           {
@@ -1451,6 +2229,29 @@ export type Wickless = {
           },
           {
             "name": "totalShortQty",
+            "type": "u64"
+          },
+          {
+            "name": "totalLongMaxQty",
+            "docs": [
+              "Sum of open positions' full (w = 100%) size; what the book can grow back to."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "totalShortMaxQty",
+            "type": "u64"
+          },
+          {
+            "name": "longSettledNotional",
+            "docs": [
+              "Sum of active_qty * last_mark_price per side, so PnL accrued since each position's last",
+              "settlement can be valued at the current mark without iterating positions."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "shortSettledNotional",
             "type": "u64"
           },
           {
@@ -1466,18 +2267,8 @@ export type Wickless = {
             "type": "u64"
           },
           {
-            "name": "rebalanceFeeBps",
-            "docs": [
-              "Rebalance spread fee in bps paid on delta notional during band scaling."
-            ],
-            "type": "u16"
-          },
-          {
-            "name": "maxLeverageBps",
-            "docs": [
-              "Max leverage in bps (e.g. 150_000 = 15x)."
-            ],
-            "type": "u32"
+            "name": "totalFeesCollected",
+            "type": "u64"
           },
           {
             "name": "bump",
@@ -1509,6 +2300,10 @@ export type Wickless = {
           },
           {
             "name": "finalPayout",
+            "type": "u64"
+          },
+          {
+            "name": "feePaid",
             "type": "u64"
           },
           {
@@ -1558,6 +2353,123 @@ export type Wickless = {
           {
             "name": "bandHigh",
             "type": "u64"
+          },
+          {
+            "name": "feePaid",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "protocolConfig",
+      "docs": [
+        "Protocol-wide settings. Created once by the program's upgrade authority."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "docs": [
+              "Creates markets, tunes their risk parameters and pauses new risk."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "collateralMint",
+            "docs": [
+              "The only token every market may use as collateral (USDC on mainnet)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "paused",
+            "docs": [
+              "Blocks opening positions and LP deposits everywhere. Closing, rebalancing and LP",
+              "withdrawals always stay available."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "manualOracleEnabled",
+            "docs": [
+              "True when this binary was built with the `manual-oracle` feature. Never true on mainnet;",
+              "kept on-chain so anyone can check which build is deployed."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "updateMarketParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "rebalanceFeeBps",
+            "type": {
+              "option": "u16"
+            }
+          },
+          {
+            "name": "takerFeeBps",
+            "type": {
+              "option": "u16"
+            }
+          },
+          {
+            "name": "maxLeverageBps",
+            "type": {
+              "option": "u32"
+            }
+          },
+          {
+            "name": "minLpReserveBps",
+            "type": {
+              "option": "u16"
+            }
+          },
+          {
+            "name": "maxPositionNotional",
+            "type": {
+              "option": "u64"
+            }
+          },
+          {
+            "name": "maxOpenNotional",
+            "type": {
+              "option": "u64"
+            }
+          },
+          {
+            "name": "maxLpCollateral",
+            "type": {
+              "option": "u64"
+            }
+          },
+          {
+            "name": "maxPriceAgeSecs",
+            "type": {
+              "option": "u32"
+            }
+          },
+          {
+            "name": "maxConfBps",
+            "type": {
+              "option": "u16"
+            }
+          },
+          {
+            "name": "paused",
+            "type": {
+              "option": "bool"
+            }
           }
         ]
       }
