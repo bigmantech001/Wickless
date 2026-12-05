@@ -1,17 +1,25 @@
 pub mod close_position;
 pub mod deposit_lp;
-pub mod initialize_lp_pool;
+pub mod initialize_config;
 pub mod initialize_market;
 pub mod open_band_position;
 pub mod rebalance_band;
+pub mod settle_empty_position;
+pub mod sync_price;
+pub mod update_config;
+pub mod update_market;
 pub mod update_oracle_price;
 pub mod withdraw_lp;
 
 pub use close_position::*;
 pub use deposit_lp::*;
-pub use initialize_lp_pool::*;
+pub use initialize_config::*;
 pub use initialize_market::*;
 pub use open_band_position::*;
 pub use rebalance_band::*;
+pub use settle_empty_position::*;
+pub use sync_price::*;
+pub use update_config::*;
+pub use update_market::*;
 pub use update_oracle_price::*;
 pub use withdraw_lp::*;

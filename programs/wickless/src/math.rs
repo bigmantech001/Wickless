@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-use crate::constants::{BPS_SCALE, MAX_BAND_RISK_BPS, MICRO_SCALE, MIN_LP_RESERVE_BPS};
+use crate::constants::{BPS_SCALE, MAX_BAND_RISK_BPS, MICRO_SCALE, MIN_BAND_WIDTH_BPS};
 use crate::errors::WicklessError;
 
 /// Continuous soft-liquidation weight w(P) in bps [0, 10_000].
@@ -129,7 +129,7 @@ pub fn compute_mtm_pnl(
         .checked_mul(price_diff)
         .ok_or(WicklessError::MathOverflow)?
         / (MICRO_SCALE as i128);
-    Ok(pnl as i64)
+    i64::try_from(pnl).map_err(|_| error!(WicklessError::MathOverflow))
 }
 
 /// Target active base qty honoring both soft-band weight and current equity leverage cap.
@@ -157,7 +157,7 @@ pub fn compute_target_qty(
         .ok_or(WicklessError::MathOverflow)?
         / (mark_price as u128);
 
-    Ok(band_qty.min(equity_cap_qty) as u64)
+    Ok(u64::try_from(band_qty.min(equity_cap_qty)).unwrap_or(u64::MAX))
 }
 
 /// Largest full-weight base qty whose worst-case loss, if price ran from `mark_price`
@@ -227,6 +227,20 @@ pub fn compute_band_target_qty(
     Ok((weight_bps, qty))
 }
 
+/// Fee in 6-decimal USDC on `qty * price`, rounded down.
+pub fn compute_fee(qty: u64, price: u64, fee_bps: u16) -> Result<u64> {
+    if qty == 0 || fee_bps == 0 {
+        return Ok(0);
+    }
+    let fee = (qty as u128)
+        .checked_mul(price as u128)
+        .ok_or(WicklessError::MathOverflow)?
+        .checked_mul(fee_bps as u128)
+        .ok_or(WicklessError::MathOverflow)?
+        / (MICRO_SCALE * BPS_SCALE);
+    u64::try_from(fee).map_err(|_| error!(WicklessError::MathOverflow))
+}
+
 /// Rebalance fee in 6-decimal USDC charged on `|delta_qty| * mark_price`.
 pub fn compute_rebalance_fee(
     prev_qty: u64,
@@ -234,70 +248,108 @@ pub fn compute_rebalance_fee(
     mark_price: u64,
     fee_bps: u16,
 ) -> Result<u64> {
-    let delta_qty = prev_qty.abs_diff(new_qty);
-    if delta_qty == 0 || fee_bps == 0 {
-        return Ok(0);
-    }
-    let delta_notional = (delta_qty as u128)
-        .checked_mul(mark_price as u128)
-        .ok_or(WicklessError::MathOverflow)?
-        / MICRO_SCALE;
-    let fee = delta_notional
-        .checked_mul(fee_bps as u128)
-        .ok_or(WicklessError::MathOverflow)?
-        / BPS_SCALE;
-    Ok(fee as u64)
+    compute_fee(prev_qty.abs_diff(new_qty), mark_price, fee_bps)
 }
 
-/// LP shares minted for `amount_usdc` at the pool's current share price.
-/// An empty pool mints 1 share per micro-USDC.
-pub fn compute_lp_shares_for_deposit(
-    amount_usdc: u64,
-    total_shares: u64,
+/// Notional in 6-decimal USDC.
+pub fn notional(qty: u64, price: u64) -> Result<u128> {
+    Ok((qty as u128)
+        .checked_mul(price as u128)
+        .ok_or(WicklessError::MathOverflow)?
+        / MICRO_SCALE)
+}
+
+/// One position's contribution to a side's settled notional. Deterministic in (qty, price),
+/// so removing a position subtracts exactly what adding it added.
+pub fn settled_notional(qty: u64, price: u64) -> Result<u64> {
+    u64::try_from(notional(qty, price)?).map_err(|_| error!(WicklessError::MathOverflow))
+}
+
+/// Equity after applying signed `pnl`, floored at zero.
+pub fn apply_pnl(equity: u64, pnl: i64) -> u64 {
+    let v = (equity as i128) + (pnl as i128);
+    if v <= 0 {
+        0
+    } else {
+        u64::try_from(v).unwrap_or(u64::MAX)
+    }
+}
+
+/// Rejects bands too narrow to protect anything (and that could be farmed for fees).
+pub fn validate_band_width(band_low: u64, band_high: u64, entry_price: u64) -> Result<()> {
+    require!(band_low > 0 && band_high > band_low && entry_price > 0, WicklessError::InvalidBandBounds);
+    let width_bps = ((band_high - band_low) as u128)
+        .checked_mul(BPS_SCALE)
+        .ok_or(WicklessError::MathOverflow)?
+        / (entry_price as u128);
+    require!(width_bps >= MIN_BAND_WIDTH_BPS, WicklessError::BandTooNarrow);
+    Ok(())
+}
+
+/// What the LP pool is worth at `mark_price`: LP cash plus open positions' collateral minus
+/// their equity, where equity is the last-settled equity plus PnL accrued since then at mark.
+/// Trader profits lower it and trader losses and fees raise it, before anything is settled,
+/// so depositing or withdrawing around a close cannot extract value from other LPs.
+#[allow(clippy::too_many_arguments)]
+pub fn compute_lp_value(
     total_lp_collateral: u64,
+    total_open_collateral: u64,
+    total_open_equity: u64,
+    total_long_qty: u64,
+    total_short_qty: u64,
+    long_settled_notional: u64,
+    short_settled_notional: u64,
+    mark_price: u64,
 ) -> Result<u64> {
+    let long_now = notional(total_long_qty, mark_price)? as i128;
+    let short_now = notional(total_short_qty, mark_price)? as i128;
+    let unsettled_trader_pnl =
+        (long_now - long_settled_notional as i128) + (short_settled_notional as i128 - short_now);
+    let cash = total_lp_collateral as i128 + total_open_collateral as i128;
+    let value = cash - total_open_equity as i128 - unsettled_trader_pnl;
+    // A position cannot lose more than its equity, so after a gap the formula can overstate what
+    // LPs are owed; they can never be owed more than all the cash in the vault.
+    let value = value.min(cash);
+    Ok(if value <= 0 { 0 } else { u64::try_from(value).unwrap_or(u64::MAX) })
+}
+
+/// LP shares minted for `amount_usdc` at the pool's current value per share.
+pub fn compute_lp_shares_for_deposit(amount_usdc: u64, total_shares: u64, lp_value: u64) -> Result<u64> {
     require!(amount_usdc > 0, WicklessError::ZeroAmount);
     if total_shares == 0 {
         return Ok(amount_usdc);
     }
-    require!(total_lp_collateral > 0, WicklessError::LpPoolInsolvent);
+    require!(lp_value > 0, WicklessError::LpPoolInsolvent);
     let shares = (amount_usdc as u128)
         .checked_mul(total_shares as u128)
         .ok_or(WicklessError::MathOverflow)?
-        / (total_lp_collateral as u128);
+        / (lp_value as u128);
     u64::try_from(shares).map_err(|_| error!(WicklessError::MathOverflow))
 }
 
 /// USDC owed for burning `shares`, rounded down in the pool's favour.
-pub fn compute_lp_withdraw_amount(
-    shares: u64,
-    total_shares: u64,
-    total_lp_collateral: u64,
-) -> Result<u64> {
+pub fn compute_lp_withdraw_amount(shares: u64, total_shares: u64, lp_value: u64) -> Result<u64> {
     require!(shares > 0, WicklessError::ZeroAmount);
     require!(shares <= total_shares, WicklessError::InsufficientShares);
     let amount = (shares as u128)
-        .checked_mul(total_lp_collateral as u128)
+        .checked_mul(lp_value as u128)
         .ok_or(WicklessError::MathOverflow)?
         / (total_shares as u128);
-    Ok(amount as u64)
+    u64::try_from(amount).map_err(|_| error!(WicklessError::MathOverflow))
 }
 
-/// LP collateral that must remain after a withdrawal: 20% of open notional at mark.
+/// LP collateral required to back the book: `reserve_bps` of the larger side's full-size
+/// notional. Full size (not active size) because positions below their band re-lever as
+/// price recovers; the larger side (not long + short) because offsetting positions hedge LPs.
 pub fn compute_lp_reserve_requirement(
-    total_long_qty: u64,
-    total_short_qty: u64,
+    total_long_max_qty: u64,
+    total_short_max_qty: u64,
     mark_price: u64,
+    reserve_bps: u16,
 ) -> Result<u64> {
-    let open_qty = (total_long_qty as u128)
-        .checked_add(total_short_qty as u128)
-        .ok_or(WicklessError::MathOverflow)?;
-    let open_notional = open_qty
-        .checked_mul(mark_price as u128)
-        .ok_or(WicklessError::MathOverflow)?
-        / MICRO_SCALE;
-    let reserve = open_notional
-        .checked_mul(MIN_LP_RESERVE_BPS)
+    let side_notional = notional(total_long_max_qty.max(total_short_max_qty), mark_price)?;
+    let reserve = side_notional
+        .checked_mul(reserve_bps as u128)
         .ok_or(WicklessError::MathOverflow)?
         / BPS_SCALE;
     u64::try_from(reserve).map_err(|_| error!(WicklessError::MathOverflow))
@@ -399,12 +451,55 @@ mod tests {
 
     #[test]
     fn test_lp_reserve_requirement() {
-        // 12.5 SOL long + 2.5 SOL short at $200 = $3,000 open notional -> $600 reserve
+        // Larger side is the 12.5 SOL long at $200 = $2,500 full-size notional -> 20% = $500
         assert_eq!(
-            compute_lp_reserve_requirement(12_500_000, 2_500_000, 200_000_000).unwrap(),
-            600_000_000
+            compute_lp_reserve_requirement(12_500_000, 2_500_000, 200_000_000, 2_000).unwrap(),
+            500_000_000
         );
-        assert_eq!(compute_lp_reserve_requirement(0, 0, 200_000_000).unwrap(), 0);
+        // A perfectly hedged book still needs one side's worth of backing
+        assert_eq!(
+            compute_lp_reserve_requirement(5_000_000, 5_000_000, 200_000_000, 5_000).unwrap(),
+            500_000_000
+        );
+        assert_eq!(compute_lp_reserve_requirement(0, 0, 200_000_000, 2_000).unwrap(), 0);
+    }
+
+    #[test]
+    fn test_lp_value_marks_open_positions_to_market() {
+        // $10k LP cash; one 10 SOL long opened at $200 with $1,000 collateral, $999 equity
+        // after a $1 open fee.
+        let (lp, col, eq) = (10_000_000_000, 1_000_000_000, 999_000_000);
+        let long_settled = settled_notional(10_000_000, 200_000_000).unwrap();
+        let at = |mark| compute_lp_value(lp, col, eq, 10_000_000, 0, long_settled, 0, mark).unwrap();
+        // At entry the pool already owns the fee
+        assert_eq!(at(200_000_000), 10_001_000_000);
+        // Long up $10/SOL = +$100 to the trader, -$100 to LPs, before anything settles
+        assert_eq!(at(210_000_000), 9_901_000_000);
+        // Long down $10/SOL = +$100 to LPs
+        assert_eq!(at(190_000_000), 10_101_000_000);
+
+        // Shorts mirror it: 5 SOL short settled at $200
+        let short_settled = settled_notional(5_000_000, 200_000_000).unwrap();
+        let v = compute_lp_value(lp, col, eq, 0, 5_000_000, 0, short_settled, 210_000_000).unwrap();
+        assert_eq!(v, 10_051_000_000);
+
+        // Gap: a 20 SOL short settled at $200 with $1,000 collateral; price jumps to $300.
+        // Its loss is $2,000 on paper but only its $1,000 collateral exists; LPs are capped at cash.
+        let s = settled_notional(20_000_000, 200_000_000).unwrap();
+        let v = compute_lp_value(0, 1_000_000_000, 999_000_000, 0, 20_000_000, 0, s, 300_000_000).unwrap();
+        assert_eq!(v, 1_000_000_000);
+    }
+
+    #[test]
+    fn test_fee_and_band_width_helpers() {
+        // 10 SOL at $200 at 10 bps = $2
+        assert_eq!(compute_fee(10_000_000, 200_000_000, 10).unwrap(), 2_000_000);
+        assert_eq!(compute_rebalance_fee(10_000_000, 4_000_000, 200_000_000, 15).unwrap(), 1_800_000);
+        assert_eq!(apply_pnl(100, -250), 0);
+        assert_eq!(apply_pnl(100, 50), 150);
+        // $1 wide at $200 is 0.5%: allowed; $0.99 is not
+        assert!(validate_band_width(199_000_000, 200_000_000, 200_000_000).is_ok());
+        assert!(validate_band_width(199_010_000, 200_000_000, 200_000_000).is_err());
     }
 
     #[test]

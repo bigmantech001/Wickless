@@ -3,8 +3,7 @@ use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
 use crate::constants::{MARKET_SEED, POSITION_SEED};
 use crate::errors::WicklessError;
-use crate::instructions::open_band_position::adjust_market_oi;
-use crate::math::compute_mtm_pnl;
+use crate::math::{apply_pnl, compute_fee, compute_mtm_pnl};
 use crate::state::{BandPosition, PerpMarket, PositionClosed};
 
 #[derive(Accounts)]
@@ -12,21 +11,13 @@ pub struct ClosePosition<'info> {
     #[account(mut)]
     pub owner: Signer<'info>,
 
-    #[account(
-        mut,
-        seeds = [MARKET_SEED, market.symbol.as_bytes()],
-        bump = market.bump,
-    )]
+    #[account(mut, seeds = [MARKET_SEED, market.symbol.as_bytes()], bump = market.bump)]
     pub market: Account<'info, PerpMarket>,
 
-    #[account(mut, constraint = vault.key() == market.vault)]
+    #[account(mut, address = market.vault)]
     pub vault: Account<'info, TokenAccount>,
 
-    #[account(
-        mut,
-        constraint = owner_collateral.mint == market.collateral_mint,
-        constraint = owner_collateral.owner == owner.key(),
-    )]
+    #[account(mut, token::mint = market.collateral_mint, token::authority = owner)]
     pub owner_collateral: Account<'info, TokenAccount>,
 
     #[account(
@@ -42,31 +33,64 @@ pub struct ClosePosition<'info> {
     pub token_program: Program<'info, Token>,
 }
 
+pub struct Settlement {
+    pub payout: u64,
+    pub fee: u64,
+    pub net_pnl: i64,
+}
+
+/// Settles an open position at the market's mark and removes it from the book.
+///
+/// The payout is capped at collateral + realized LP collateral: a winner's profit can only
+/// come from LP capital, never from other traders' collateral in the shared vault.
+pub fn settle_position(market: &mut PerpMarket, pos: &mut BandPosition, now: i64) -> Result<Settlement> {
+    let mark = market.mark_price;
+    let pnl = compute_mtm_pnl(pos.active_base_qty, pos.last_mark_price, mark, pos.is_long)?;
+    let equity = apply_pnl(pos.equity, pnl);
+    let fee = compute_fee(pos.active_base_qty, mark, market.taker_fee_bps)?.min(equity);
+    let max_payout = pos
+        .collateral_deposited
+        .checked_add(market.total_lp_collateral)
+        .ok_or(WicklessError::MathOverflow)?;
+    let payout = (equity - fee).min(max_payout);
+
+    market.untrack_size(pos.is_long, pos.active_base_qty, pos.max_base_qty, pos.last_mark_price)?;
+    market.total_open_collateral = market
+        .total_open_collateral
+        .checked_sub(pos.collateral_deposited)
+        .ok_or(WicklessError::MathOverflow)?;
+    market.total_open_equity = market
+        .total_open_equity
+        .checked_sub(pos.equity)
+        .ok_or(WicklessError::MathOverflow)?;
+    // LPs are the counterparty: they keep losses and fees and pay profits.
+    let lp_after = (market.total_lp_collateral as i128) + (pos.collateral_deposited as i128) - (payout as i128);
+    market.total_lp_collateral = u64::try_from(lp_after).map_err(|_| error!(WicklessError::MathOverflow))?;
+    market.total_fees_collected = market.total_fees_collected.saturating_add(fee);
+
+    pos.equity = payout; // closed accounts keep the payout so clients can show realized PnL
+    pos.active_base_qty = 0;
+    pos.last_mark_price = mark;
+    pos.taker_fees_paid = pos.taker_fees_paid.saturating_add(fee);
+    pos.closed_at = now;
+    pos.is_open = false;
+
+    let net_pnl = i64::try_from(payout as i128 - pos.collateral_deposited as i128)
+        .map_err(|_| error!(WicklessError::MathOverflow))?;
+    Ok(Settlement { payout, fee, net_pnl })
+}
+
 pub fn handler(ctx: Context<ClosePosition>) -> Result<()> {
+    let now = Clock::get()?.unix_timestamp;
     let market_info = ctx.accounts.market.to_account_info();
-    let market_key = ctx.accounts.market.key();
     let market = &mut ctx.accounts.market;
-    let pos = &mut ctx.accounts.position;
+    market.require_fresh_price(now)?;
+    let s = settle_position(market, &mut ctx.accounts.position, now)?;
+    require!(s.payout <= ctx.accounts.vault.amount, WicklessError::InsufficientVaultLiquidity);
 
-    let close_price = market.mark_price;
-    let pnl = compute_mtm_pnl(pos.active_base_qty, pos.last_mark_price, close_price, pos.is_long)?;
-    let final_equity = ((pos.equity as i128) + (pnl as i128)).max(0) as u64;
-    let payout = final_equity.min(ctx.accounts.vault.amount);
-
-    adjust_market_oi(market, pos.is_long, pos.active_base_qty, 0);
-
-    // LP vault acts as counterparty for net trader PnL
-    let net_pnl = (payout as i64) - (pos.collateral_deposited as i64);
-    if net_pnl > 0 {
-        market.total_lp_collateral = market.total_lp_collateral.saturating_sub(net_pnl as u64);
-    } else if net_pnl < 0 {
-        market.total_lp_collateral = market.total_lp_collateral.saturating_add((-net_pnl) as u64);
-    }
-
-    if payout > 0 {
+    if s.payout > 0 {
         let symbol_bytes = market.symbol.as_bytes().to_vec();
-        let bump = market.bump;
-        let seeds: &[&[u8]] = &[MARKET_SEED, &symbol_bytes, &[bump]];
+        let seeds: &[&[u8]] = &[MARKET_SEED, &symbol_bytes, &[market.bump]];
         token::transfer(
             CpiContext::new_with_signer(
                 ctx.accounts.token_program.to_account_info(),
@@ -77,24 +101,19 @@ pub fn handler(ctx: Context<ClosePosition>) -> Result<()> {
                 },
                 &[seeds],
             ),
-            payout,
+            s.payout,
         )?;
     }
 
-    // Keep the settled payout on the closed account so clients can show realized PnL.
-    pos.equity = payout;
-    pos.active_base_qty = 0;
-    pos.last_mark_price = close_price;
-    pos.is_open = false;
-
+    let pos = &ctx.accounts.position;
     emit!(PositionClosed {
-        market: market_key,
+        market: market.key(),
         position: pos.key(),
         owner: pos.owner,
-        close_price,
-        final_payout: payout,
-        net_pnl,
+        close_price: market.mark_price,
+        final_payout: s.payout,
+        fee_paid: s.fee,
+        net_pnl: s.net_pnl,
     });
-
     Ok(())
 }

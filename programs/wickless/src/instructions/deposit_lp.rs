@@ -1,30 +1,21 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
-use crate::constants::{LP_POOL_SEED, LP_POSITION_SEED, MARKET_SEED};
+use crate::constants::{CONFIG_SEED, LP_POSITION_SEED, MARKET_SEED};
 use crate::errors::WicklessError;
 use crate::math::compute_lp_shares_for_deposit;
-use crate::state::{LpDeposited, LpPool, LpPosition, PerpMarket};
+use crate::state::{LpDeposited, LpPosition, PerpMarket, ProtocolConfig};
 
 #[derive(Accounts)]
 pub struct DepositLp<'info> {
     #[account(mut)]
     pub provider: Signer<'info>,
 
-    #[account(
-        mut,
-        seeds = [MARKET_SEED, market.symbol.as_bytes()],
-        bump = market.bump,
-    )]
-    pub market: Account<'info, PerpMarket>,
+    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
+    pub config: Box<Account<'info, ProtocolConfig>>,
 
-    #[account(
-        mut,
-        seeds = [LP_POOL_SEED, market.key().as_ref()],
-        bump = lp_pool.bump,
-        constraint = lp_pool.market == market.key(),
-    )]
-    pub lp_pool: Account<'info, LpPool>,
+    #[account(mut, seeds = [MARKET_SEED, market.symbol.as_bytes()], bump = market.bump)]
+    pub market: Box<Account<'info, PerpMarket>>,
 
     #[account(
         init_if_needed,
@@ -33,31 +24,36 @@ pub struct DepositLp<'info> {
         seeds = [LP_POSITION_SEED, market.key().as_ref(), provider.key().as_ref()],
         bump,
     )]
-    pub lp_position: Account<'info, LpPosition>,
+    pub lp_position: Box<Account<'info, LpPosition>>,
 
-    #[account(mut, constraint = vault.key() == market.vault)]
-    pub vault: Account<'info, TokenAccount>,
+    #[account(mut, address = market.vault)]
+    pub vault: Box<Account<'info, TokenAccount>>,
 
-    #[account(
-        mut,
-        constraint = provider_collateral.mint == market.collateral_mint,
-        constraint = provider_collateral.owner == provider.key(),
-    )]
-    pub provider_collateral: Account<'info, TokenAccount>,
+    #[account(mut, token::mint = market.collateral_mint, token::authority = provider)]
+    pub provider_collateral: Box<Account<'info, TokenAccount>>,
 
     pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
 }
 
-pub fn handler(ctx: Context<DepositLp>, amount_usdc: u64) -> Result<()> {
+pub fn handler(ctx: Context<DepositLp>, amount_usdc: u64, min_shares_out: u64) -> Result<()> {
+    let market = &mut ctx.accounts.market;
+    market.require_accepting_risk(&ctx.accounts.config)?;
+    // Shares are priced at the pool's value at mark, so the mark must be current.
+    market.require_fresh_price(Clock::get()?.unix_timestamp)?;
     require!(amount_usdc > 0, WicklessError::ZeroAmount);
 
-    let shares = compute_lp_shares_for_deposit(
-        amount_usdc,
-        ctx.accounts.lp_pool.total_shares,
-        ctx.accounts.market.total_lp_collateral,
-    )?;
+    let new_lp_collateral = market
+        .total_lp_collateral
+        .checked_add(amount_usdc)
+        .ok_or(WicklessError::MathOverflow)?;
+    if market.max_lp_collateral > 0 {
+        require!(new_lp_collateral <= market.max_lp_collateral, WicklessError::LpCapExceeded);
+    }
+
+    let shares = compute_lp_shares_for_deposit(amount_usdc, market.total_lp_shares, market.lp_value()?)?;
     require!(shares > 0, WicklessError::ZeroAmount);
+    require!(shares >= min_shares_out, WicklessError::SlippageExceeded);
 
     token::transfer(
         CpiContext::new(
@@ -71,39 +67,29 @@ pub fn handler(ctx: Context<DepositLp>, amount_usdc: u64) -> Result<()> {
         amount_usdc,
     )?;
 
-    let market_key = ctx.accounts.market.key();
-    let market = &mut ctx.accounts.market;
-    market.total_lp_collateral = market
-        .total_lp_collateral
-        .checked_add(amount_usdc)
-        .ok_or(WicklessError::MathOverflow)?;
-
-    let pool = &mut ctx.accounts.lp_pool;
-    pool.total_shares = pool
-        .total_shares
+    market.total_lp_collateral = new_lp_collateral;
+    market.total_lp_shares = market
+        .total_lp_shares
         .checked_add(shares)
         .ok_or(WicklessError::MathOverflow)?;
 
     let lp = &mut ctx.accounts.lp_position;
-    if lp.provider == Pubkey::default() {
-        lp.provider = ctx.accounts.provider.key();
-        lp.market = market_key;
-        lp.bump = ctx.bumps.lp_position;
-    }
+    lp.provider = ctx.accounts.provider.key();
+    lp.market = market.key();
     lp.shares = lp.shares.checked_add(shares).ok_or(WicklessError::MathOverflow)?;
     lp.total_deposited = lp
         .total_deposited
         .checked_add(amount_usdc)
         .ok_or(WicklessError::MathOverflow)?;
+    lp.bump = ctx.bumps.lp_position;
 
     emit!(LpDeposited {
-        market: market_key,
+        market: market.key(),
         provider: lp.provider,
         amount_usdc,
         shares_minted: shares,
-        total_shares: pool.total_shares,
+        total_shares: market.total_lp_shares,
         total_lp_collateral: market.total_lp_collateral,
     });
-
     Ok(())
 }
