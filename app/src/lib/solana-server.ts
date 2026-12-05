@@ -1214,3 +1214,36 @@ export async function runOnChainWickReplay(presetId: ReplayPresetId): Promise<Wi
     ticks,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Solana Actions (Blinks)
+// ---------------------------------------------------------------------------
+
+/** Current settlement price of a listed market. */
+export async function getMarketPrice(symbol: string): Promise<number> {
+  await ensureSeeded();
+  return (await fetchPricedMarket(getProgram(), symbol)).price;
+}
+
+/**
+ * Test-USDC faucet as a transaction for `owner` to sign: the user pays the fee and the token
+ * account rent; the server co-signs as mint authority. Only where the server key mints test USDC.
+ */
+export async function buildFaucetTransaction(owner: PublicKey, amountUsdc: number): Promise<string> {
+  await ensureSeeded();
+  const admin = requireAdmin();
+  const config = await requireConfig(getProgram());
+  const mint = config.collateralMint;
+  const mintInfo = await getConnection().getAccountInfo(mint);
+  if (!mintInfo || mintInfo.data.length < 36 || !new PublicKey(mintInfo.data.subarray(4, 36)).equals(admin.publicKey)) {
+    throw new RequestError("This deployment cannot mint test USDC", 403);
+  }
+  const { ata, ix } = createAtaIx(owner, mint);
+  const latest = await getConnection().getLatestBlockhash("confirmed");
+  const tx = new Transaction({ feePayer: owner, ...latest }).add(
+    ix,
+    createMintToInstruction(mint, ata, admin.publicKey, BigInt(Math.round(amountUsdc * MICRO)))
+  );
+  tx.partialSign(admin);
+  return tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64");
+}
