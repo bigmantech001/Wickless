@@ -116,11 +116,11 @@ export function ExposureChart({
         )}
 
         {/* wickless */}
-        <path d={rampPath} fill="none" stroke="var(--color-fg)" strokeWidth={1.75} strokeLinejoin="round" />
+        <path d={rampPath} fill="none" stroke="var(--color-band)" strokeWidth={2} strokeLinejoin="round" style={{ filter: "drop-shadow(0 0 5px rgba(255,178,36,0.45))" }} />
 
         {/* mark */}
         <line x1={markX} x2={markX} y1={pad.t} y2={pad.t + h} stroke="var(--color-fg-2)" strokeOpacity={0.5} />
-        <circle cx={markX} cy={markY} r={3.5} fill="var(--color-canvas)" stroke="var(--color-fg)" strokeWidth={1.5} />
+        <circle cx={markX} cy={markY} r={3.5} fill="var(--color-canvas)" stroke="var(--color-band)" strokeWidth={1.5} />
       </svg>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1 pt-1 text-[12px] text-fg-3">
         <span className="inline-flex items-center gap-1.5">
@@ -147,7 +147,7 @@ function LegendSwatch({ kind }: { kind: "solid" | "dashed" }) {
         x2="16"
         y1="4"
         y2="4"
-        stroke={kind === "solid" ? "var(--color-fg)" : "var(--color-down)"}
+        stroke={kind === "solid" ? "var(--color-band)" : "var(--color-down)"}
         strokeWidth={kind === "solid" ? 1.75 : 1.25}
         strokeDasharray={kind === "dashed" ? "4 3" : undefined}
       />

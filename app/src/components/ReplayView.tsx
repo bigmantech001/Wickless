@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { formatPrice, formatSignedUsd, formatUsd, shortAddress } from "../lib/band-math";
 import { errorMessage, postJson } from "../lib/client";
 import { explorerUrl } from "../lib/explorer";
 import type { WickReplayResult } from "../lib/types";
 import type { ViewProps } from "./app-types";
-import { niceTicks } from "./ExposureChart";
+import { TradingChart, type LineSpec, type MarkerSpec, type PriceLineSpec } from "./charts/TradingChart";
 import { Button, Empty, Notice, Panel, Spinner, Stat, Td, Th, cx, toneOf } from "./ui";
 
 const PRESETS = [
@@ -69,7 +69,7 @@ export function ReplayView({ overview, notify, refresh }: ViewProps) {
               aria-checked={preset === p.id}
               onClick={() => setPreset(p.id)}
               className={cx(
-                "block w-full rounded-sm border px-3 py-2.5 text-left transition-colors",
+                "block w-full border px-3 py-2.5 text-left transition-colors",
                 preset === p.id ? "border-fg-3 bg-raised" : "border-line hover:border-line-strong"
               )}
             >
@@ -189,102 +189,43 @@ function ReplayResult({ result, overview }: { result: WickReplayResult; overview
   );
 }
 
-/** Price path with the band (top) and equity of both positions (bottom), sharing the step axis. */
+/** Price path with the band (top) and equity of both positions (bottom), one point per on-chain step. */
 function ReplayChart({ result }: { result: WickReplayResult }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(720);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.max(320, Math.round(e.contentRect.width))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  const ticks = result.ticks;
-  const pad = { l: 48, r: 16 };
-  const w = width - pad.l - pad.r;
-  const priceH = 150;
-  const eqH = 130;
-  const gap = 34;
-  const top = 10;
-  const eqTop = top + priceH + gap;
-  const height = eqTop + eqH + 28;
-  const x = (i: number) => pad.l + (ticks.length > 1 ? (i / (ticks.length - 1)) * w : w / 2);
-
-  const prices = [...ticks.map((t) => t.price), result.bandLow, result.bandHigh, result.hardLiqPrice];
-  const pMin = Math.min(...prices);
-  const pMax = Math.max(...prices);
-  const pPad = (pMax - pMin) * 0.08;
-  const p0 = pMin - pPad;
-  const p1 = pMax + pPad;
-  const yP = (p: number) => top + (1 - (p - p0) / (p1 - p0)) * priceH;
-
-  const eMax = Math.max(result.collateralUsdc, ...ticks.map((t) => Math.max(t.wicklessEquity, t.hardPerpEquity))) * 1.05;
-  const yE = (v: number) => eqTop + (1 - v / eMax) * eqH;
-
-  const line = (pts: [number, number][]) => pts.map(([a, b], i) => `${i ? "L" : "M"}${a.toFixed(1)},${b.toFixed(1)}`).join(" ");
-  const pricePath = line(ticks.map((t, i) => [x(i), yP(t.price)]));
-  const wickPath = line(ticks.map((t, i) => [x(i), yE(t.wicklessEquity)]));
-  const hardPath = line(ticks.map((t, i) => [x(i), yE(t.hardPerpEquity)]));
+  const chart = useMemo(() => {
+    const t = result.ticks;
+    const labels = t.map((x) => x.label);
+    const lines: LineSpec[] = [
+      { data: t.map((x, i) => ({ time: i, value: x.price })), color: "#eef0f4", title: "Price", points: true },
+      { data: t.map((x, i) => ({ time: i, value: x.wicklessEquity })), color: "#ffb224", title: "Wickless", pane: 1, area: true, precision: 0 },
+      { data: t.map((x, i) => ({ time: i, value: x.hardPerpEquity })), color: "#ff5a5f", title: "Standard", pane: 1, lineWidth: 1, dashed: true, precision: 0 },
+    ];
+    const priceLines: PriceLineSpec[] = [
+      { price: result.entryPrice, color: "#8b94a7", title: "Entry", style: "dotted" },
+      { price: result.hardLiqPrice, color: "#ff5a5f", title: "Std liq", style: "dashed" },
+      { price: result.bandHigh, color: "#ffb224", title: result.isLong ? "Band top" : "Band start", style: "dashed" },
+      { price: result.bandLow, color: "#ffb224", title: result.isLong ? "Band end" : "Band edge", style: "dashed" },
+    ];
+    const liq = t.findIndex((x) => x.hardPerpLiquidated);
+    const markers: MarkerSpec[] =
+      liq >= 0 ? [{ time: liq, position: result.isLong ? "belowBar" : "aboveBar", color: "#ff5a5f", shape: "square", text: "Std liquidated" }] : [];
+    return { labels, lines, priceLines, markers, band: { low: result.bandLow, high: result.bandHigh }, panes: [3, 2] };
+  }, [result]);
 
   return (
-    <div ref={ref} className="w-full select-none">
-      <svg width={width} height={height} role="img" aria-label="Replay price path and equity" className="block">
-        {/* price grid */}
-        {niceTicks(p0, p1, 4).map((p) => (
-          <g key={`p${p}`}>
-            <line x1={pad.l} x2={pad.l + w} y1={yP(p)} y2={yP(p)} stroke="var(--color-line)" />
-            <text x={pad.l - 8} y={yP(p) + 4} textAnchor="end" fontSize={11} fill="var(--color-fg-3)">
-              {formatPrice(p)}
-            </text>
-          </g>
-        ))}
-        <rect x={pad.l} width={w} y={yP(result.bandHigh)} height={Math.max(1, yP(result.bandLow) - yP(result.bandHigh))} fill="var(--color-band-soft)" />
-        <line x1={pad.l} x2={pad.l + w} y1={yP(result.hardLiqPrice)} y2={yP(result.hardLiqPrice)} stroke="var(--color-down)" strokeOpacity={0.7} strokeDasharray="4 3" />
-        <text x={pad.l + w} y={yP(result.hardLiqPrice) - 5} textAnchor="end" fontSize={11} fill="var(--color-down)">
-          Standard perp liquidation {formatPrice(result.hardLiqPrice)}
-        </text>
-        <text x={pad.l + 6} y={yP(result.bandHigh) + 13} fontSize={11} fill="var(--color-band)">
-          Band
-        </text>
-        <path d={pricePath} fill="none" stroke="var(--color-fg)" strokeWidth={1.75} strokeLinejoin="round" />
-        {ticks.map((t, i) => (
-          <circle key={`pc${i}`} cx={x(i)} cy={yP(t.price)} r={2.5} fill="var(--color-fg)" />
-        ))}
-        <text x={pad.l} y={top + priceH + 20} fontSize={11} fill="var(--color-fg-3)">
-          Price
-        </text>
-
-        {/* equity grid */}
-        {niceTicks(0, eMax, 3).map((v) => (
-          <g key={`e${v}`}>
-            <line x1={pad.l} x2={pad.l + w} y1={yE(v)} y2={yE(v)} stroke="var(--color-line)" />
-            <text x={pad.l - 8} y={yE(v) + 4} textAnchor="end" fontSize={11} fill="var(--color-fg-3)">
-              ${v}
-            </text>
-          </g>
-        ))}
-        <path d={hardPath} fill="none" stroke="var(--color-down)" strokeOpacity={0.8} strokeWidth={1.25} strokeDasharray="4 3" />
-        <path d={wickPath} fill="none" stroke="var(--color-fg)" strokeWidth={1.75} strokeLinejoin="round" />
-        {ticks.map((t, i) => (
-          <text key={`l${i}`} x={x(i)} y={height - 8} textAnchor={i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"} fontSize={11} fill="var(--color-fg-3)">
-            {width > 560 || i % 2 === 0 ? t.label : ""}
-          </text>
-        ))}
-      </svg>
-      <div className="flex flex-wrap gap-x-5 gap-y-1 px-1 pt-1 text-[12px] text-fg-3">
-        <span className="inline-flex items-center gap-1.5">
-          <svg width="16" height="8" aria-hidden>
-            <line x1="0" x2="16" y1="4" y2="4" stroke="var(--color-fg)" strokeWidth="1.75" />
-          </svg>
-          Wickless equity
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <svg width="16" height="8" aria-hidden>
-            <line x1="0" x2="16" y1="4" y2="4" stroke="var(--color-down)" strokeWidth="1.25" strokeDasharray="4 3" />
-          </svg>
-          Standard perp equity
+    <div className="w-full">
+      <TradingChart
+        height={420}
+        lines={chart.lines}
+        priceLines={chart.priceLines}
+        band={chart.band}
+        markers={chart.markers}
+        panes={chart.panes}
+        stepLabels={chart.labels}
+      />
+      <div className="flex flex-wrap gap-x-5 gap-y-1 px-1 pt-2 font-mono text-[11px] text-fg-3">
+        <span>Top: oracle price per step, band shaded</span>
+        <span>
+          Bottom: equity · <span className="text-band">Wickless</span> · <span className="text-down">standard perp</span>
         </span>
       </div>
     </div>
