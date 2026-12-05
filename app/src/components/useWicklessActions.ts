@@ -6,6 +6,7 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { Transaction } from "@solana/web3.js";
 import { base64ToBytes, bytesToBase64, postJson } from "../lib/client";
 import type { ActionResponse } from "../lib/types";
+import { describeAction, setSigning } from "../lib/signing";
 
 export type SendAction = <T extends object>(path: string, body: object) => Promise<ActionResponse<T> & { signature: string }>;
 
@@ -27,13 +28,21 @@ export function useWicklessActions() {
         return data as ActionResponse<T> & { signature: string };
       }
       if (!signTransaction) throw new Error("The connected wallet cannot sign transactions");
-      const signed = await signTransaction(Transaction.from(base64ToBytes(data.transaction)));
-      const { signature } = await postJson<{ signature: string }>("/api/submit", {
-        transaction: bytesToBase64(signed.serialize()),
-      });
-      return { ...data, signature };
+      const action = describeAction(path);
+      const walletName = adapter?.adapter.name ?? null;
+      try {
+        setSigning({ stage: "sign", action, wallet: walletName });
+        const signed = await signTransaction(Transaction.from(base64ToBytes(data.transaction)));
+        setSigning({ stage: "submit", action, wallet: walletName });
+        const { signature } = await postJson<{ signature: string }>("/api/submit", {
+          transaction: bytesToBase64(signed.serialize()),
+        });
+        return { ...data, signature };
+      } finally {
+        setSigning(null);
+      }
     },
-    [wallet, signTransaction]
+    [wallet, signTransaction, adapter]
   );
 
   const connect = useCallback(() => setVisible(true), [setVisible]);
