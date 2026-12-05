@@ -1,47 +1,79 @@
 @import "tailwindcss";
 
 /*
- * Wickless design tokens. One meaning per colour:
- *   band  amber  — the protection band and nothing else
- *   up    green  — gains, longs
- *   down  red    — losses, shorts, the hard-liquidation reference
- * Everything else is neutral.
+ * Wickless design system.
+ *   Canvas: deep navy with a faint 40px grid and a cold glow at the top of the page.
+ *   Panels: near-black frames with a mono tab label cut into the top border.
+ *   Signal: amber. It means "the band" — protection, de-risking, the product itself.
+ *   up / down: gains and longs / losses, shorts and the hard-liquidation reference.
  */
 @theme {
-  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jbmono), ui-monospace, SFMono-Regular, monospace;
 
-  --color-canvas: #0b0c0e;
-  --color-surface: #111215;
-  --color-raised: #17191d;
-  --color-line: #23262b;
-  --color-line-strong: #30343a;
-  --color-fg: #e7e8ea;
-  --color-fg-2: #a2a6ad;
-  --color-fg-3: #6d727a;
-  --color-band: #e0a43a;
-  --color-band-soft: #e0a43a1f;
-  --color-up: #3fb68b;
-  --color-down: #e0605a;
+  --color-canvas: #070a11;
+  --color-surface: #03050a;
+  --color-raised: #0d121c;
+  --color-line: #161b26;
+  --color-line-strong: #252c3a;
+  --color-fg: #eef0f4;
+  --color-fg-2: #8b94a7;
+  --color-fg-3: #586276;
+  --color-band: #ffb224;
+  --color-band-soft: #ffb2241a;
+  --color-band-dim: #5c4310;
+  --color-up: #25d695;
+  --color-down: #ff5a5f;
+
+  --animate-blink: blink 1.05s steps(2, start) infinite;
+  --animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
+
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
+  }
+  @keyframes pulse-soft {
+    50% {
+      opacity: 0.4;
+    }
+  }
 }
 
 :root {
   color-scheme: dark;
 }
 
-html,
-body {
-  background-color: var(--color-canvas);
-  color: var(--color-fg);
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  font-feature-settings: "tnum" on, "lnum" on;
+  overflow-x: clip;
+  background-color: var(--color-canvas);
+  background-image:
+    radial-gradient(ellipse 80% 900px at 50% -10%, rgba(73, 112, 230, 0.16), transparent 70%),
+    linear-gradient(rgba(255, 255, 255, 0.014) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.014) 1px, transparent 1px);
+  background-size: 100% 1100px, 40px 40px, 40px 40px;
+  background-repeat: no-repeat, repeat, repeat;
+  color: var(--color-fg);
+  font-feature-settings: "tnum" on, "lnum" on, "cv11" on;
   -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: #e0a43a40;
+  background: var(--color-band);
+  color: #140d00;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-line-strong);
+  border-radius: 999px;
 }
 
 /* Number inputs: no spinners, the field has its own affordances. */
@@ -55,31 +87,223 @@ input[type="number"] {
 }
 
 input[type="range"] {
-  accent-color: var(--color-fg);
+  accent-color: var(--color-band);
 }
 
 :focus-visible {
-  outline: 1px solid var(--color-fg-2);
-  outline-offset: 1px;
+  outline: 1px solid var(--color-band);
+  outline-offset: 2px;
 }
 
-/* Wallet adapter button, restyled to match the top bar. */
+/* ---------------------------------------------------------------------------
+   Signature frame: a black panel with a mono label cut into its top border.
+   <div class="frame" data-label="band.monitor">
+   --------------------------------------------------------------------------- */
+.frame {
+  position: relative;
+  min-width: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  transition:
+    border-color 250ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 250ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.frame[data-label]::before {
+  content: "┤ " attr(data-label) " ├";
+  position: absolute;
+  top: -9px;
+  left: 14px;
+  padding: 0 6px;
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 17px;
+  letter-spacing: 0.04em;
+  color: var(--color-fg-3);
+  white-space: nowrap;
+}
+.frame-hover:hover {
+  border-color: color-mix(in srgb, var(--color-band) 55%, var(--color-line-strong));
+  box-shadow: 0 0 22px -6px rgba(255, 178, 36, 0.22);
+}
+.frame-signal {
+  border-color: var(--color-band-dim);
+  box-shadow: 0 0 30px -12px rgba(255, 178, 36, 0.25);
+}
+.frame-signal[data-label]::before {
+  color: var(--color-band);
+}
+
+/* ---------------------------------------------------------------------------
+   Page width. Content and header bars use these classes; nothing sets a
+   per-page max-width. At 1440px: content 66px per side (was 132px), header
+   bars 33px per side (half of the content's).
+   --------------------------------------------------------------------------- */
+.wrap {
+  width: 100%;
+  max-width: 1340px; /* (1440 - 1340) / 2 = 50px */
+  margin-inline: auto;
+  padding-inline: 12px; /* mobile: was 20px */
+}
+@media (min-width: 640px) {
+  .wrap {
+    padding-inline: 16px; /* 50 + 16 = 66px per side at 1440px; was 32px padding */
+  }
+}
+.wrap-head {
+  width: 100%;
+  max-width: 1536px; /* wider than 1440, so at 1440px only the padding counts */
+  margin-inline: auto;
+  padding-inline: 8px;
+}
+@media (min-width: 1440px) {
+  .wrap-head {
+    padding-inline: 33px; /* half of the content's 66px */
+  }
+}
+
+/* Mono micro label. */
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-fg-3);
+}
+
+.glow-band {
+  text-shadow: 0 0 26px rgba(255, 178, 36, 0.35);
+}
+
+/* Status LED. */
+.led {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  background: var(--color-fg-3);
+}
+.led-on {
+  background: var(--color-up);
+  box-shadow: 0 0 8px var(--color-up);
+  animation: var(--animate-pulse-soft);
+}
+.led-band {
+  background: var(--color-band);
+  box-shadow: 0 0 8px var(--color-band);
+  animation: var(--animate-pulse-soft);
+}
+.led-off {
+  background: var(--color-down);
+  box-shadow: 0 0 8px var(--color-down);
+}
+
+/* ---------------------------------------------------------------------------
+   Scroll reveal (components/landing/useReveal.ts). Nothing hides until the
+   hook adds html.reveal-ready, and reduced motion shows everything at once.
+   --------------------------------------------------------------------------- */
+.reveal-ready [data-reveal] {
+  opacity: 0;
+  transition:
+    opacity 0.7s ease,
+    transform 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal-ready [data-reveal="up"] {
+  transform: translateY(32px);
+}
+.reveal-ready [data-reveal="blur"] {
+  transform: translateY(12px);
+  filter: blur(10px);
+}
+.reveal-ready [data-reveal="zoom"] {
+  transform: scale(0.95);
+}
+.reveal-ready [data-reveal="left"] {
+  transform: translateX(-40px);
+}
+.reveal-ready [data-reveal="right"] {
+  transform: translateX(40px);
+}
+.reveal-ready [data-reveal].is-in {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+/* An amber scan line crosses cards as they land. */
+.reveal-ready .frame[data-reveal] {
+  background-image: linear-gradient(90deg, transparent, rgba(255, 178, 36, 0.07), transparent);
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+  background-position: -60% 0;
+}
+.reveal-ready .frame[data-reveal].is-in {
+  animation: sweep 1.2s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--reveal-delay, 0ms) + 250ms) both;
+}
+@keyframes sweep {
+  from {
+    background-position: -60% 0;
+  }
+  to {
+    background-position: 160% 0;
+  }
+}
+
+/* FAQ accordion. */
+.faq-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s ease;
+}
+[data-open="true"] > .faq-body {
+  grid-template-rows: 1fr;
+}
+.faq-body > div {
+  overflow: hidden;
+  min-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal-ready [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
+
+/* Wallet adapter button, restyled to match. */
 .wallet-adapter-button-trigger,
 .wallet-adapter-button.wallet-adapter-button-trigger {
-  height: 32px !important;
-  padding: 0 12px !important;
-  font-family: var(--font-sans) !important;
-  font-size: 13px !important;
-  font-weight: 500 !important;
-  line-height: 32px !important;
-  border-radius: 4px !important;
-  background-color: var(--color-fg) !important;
-  color: var(--color-canvas) !important;
-  border: 0 !important;
+  height: 36px !important;
+  padding: 0 14px !important;
+  font-family: var(--font-mono) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  line-height: 36px !important;
+  border-radius: 0 !important;
+  background: linear-gradient(180deg, #ffc34d 0%, #f5a000 100%) !important;
+  color: #140d00 !important;
+  border: 1px solid #ffb224 !important;
   white-space: nowrap !important;
+  box-shadow: 0 0 18px rgba(255, 178, 36, 0.22);
+}
+@media (max-width: 639px) {
+  .wallet-adapter-button-trigger,
+  .wallet-adapter-button.wallet-adapter-button-trigger {
+    padding: 0 10px !important;
+    font-size: 11px !important;
+  }
 }
 .wallet-adapter-button-trigger:not([disabled]):hover {
-  background-color: #ffffff !important;
+  background: linear-gradient(180deg, #ffd06b 0%, #ffb224 100%) !important;
 }
 .wallet-adapter-button-start-icon {
   width: 16px !important;
@@ -87,23 +311,170 @@ input[type="range"] {
   margin-right: 8px !important;
 }
 .wallet-adapter-dropdown-list {
-  background: var(--color-raised) !important;
-  border: 1px solid var(--color-line) !important;
-  border-radius: 6px !important;
-  font-family: var(--font-sans) !important;
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-line-strong) !important;
+  border-radius: 0 !important;
+  font-family: var(--font-mono) !important;
 }
 .wallet-adapter-dropdown-list-item {
-  font-size: 13px !important;
+  font-size: 12.5px !important;
   font-weight: 400 !important;
-  border-radius: 4px !important;
+  border-radius: 0 !important;
 }
 .wallet-adapter-modal-wrapper {
   background: var(--color-surface) !important;
-  border: 1px solid var(--color-line) !important;
-  border-radius: 8px !important;
+  border: 1px solid var(--color-band-dim) !important;
+  border-radius: 0 !important;
   font-family: var(--font-sans) !important;
 }
 .wallet-adapter-modal-title {
-  font-size: 18px !important;
+  font-size: 22px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+  color: var(--color-fg) !important;
+  padding: 44px 32px 28px !important;
+}
+
+/* Wallet picker: framed panel with a mono tab label, square rows, amber accents. */
+.wallet-adapter-modal-overlay {
+  background: rgba(3, 5, 10, 0.78) !important;
+  backdrop-filter: blur(6px);
+}
+.wallet-adapter-modal-container {
+  font-family: var(--font-sans) !important;
+}
+.wallet-adapter-modal-wrapper {
+  position: relative;
+  max-width: 420px !important;
+  box-shadow: 0 0 60px -12px rgba(255, 178, 36, 0.25), 0 30px 80px rgba(0, 0, 0, 0.6) !important;
+  overflow: visible !important;
+}
+.wallet-adapter-modal-wrapper::before {
+  content: "┤ connect wallet ├";
+  position: absolute;
+  top: -9px;
+  left: 14px;
+  padding: 0 6px;
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 17px;
+  letter-spacing: 0.04em;
+  color: var(--color-band);
+}
+.wallet-adapter-modal-button-close {
+  top: 16px !important;
+  right: 16px !important;
+  width: 30px !important;
+  height: 30px !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  border: 1px solid var(--color-line-strong) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.wallet-adapter-modal-button-close:hover {
+  border-color: var(--color-band) !important;
+}
+.wallet-adapter-modal-button-close svg {
+  fill: var(--color-fg-2) !important;
+  width: 11px !important;
+  height: 11px !important;
+}
+.wallet-adapter-modal-list {
+  margin: 0 0 8px !important;
+  border-top: 1px solid var(--color-line) !important;
+}
+.wallet-adapter-modal-list li {
+  border-bottom: 1px solid var(--color-line);
+}
+.wallet-adapter-modal-list .wallet-adapter-button {
+  height: 54px !important;
+  padding: 0 32px !important;
+  border-radius: 0 !important;
+  font-family: var(--font-sans) !important;
+  font-size: 14.5px !important;
+  font-weight: 600 !important;
+  color: var(--color-fg) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+.wallet-adapter-modal-list .wallet-adapter-button:not([disabled]):hover {
+  background: var(--color-band-soft) !important;
+  color: var(--color-band) !important;
+}
+.wallet-adapter-modal-list .wallet-adapter-button-end-icon,
+.wallet-adapter-modal-list .wallet-adapter-button-start-icon {
+  width: 26px !important;
+  height: 26px !important;
+}
+.wallet-adapter-modal-list .wallet-adapter-button span {
+  font-family: var(--font-mono) !important;
+  font-size: 10.5px !important;
   font-weight: 500 !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase !important;
+  color: var(--color-up) !important;
+  opacity: 1 !important;
+}
+.wallet-adapter-modal-list-more {
+  font-family: var(--font-mono) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em !important;
+  color: var(--color-fg-2) !important;
+  padding: 16px 32px 24px !important;
+}
+.wallet-adapter-modal-list-more:hover {
+  color: var(--color-band) !important;
+}
+.wallet-adapter-modal-list-more svg {
+  fill: currentColor !important;
+}
+.wallet-adapter-modal-middle {
+  padding: 0 32px 32px !important;
+}
+.wallet-adapter-modal-middle-button {
+  border-radius: 0 !important;
+  font-family: var(--font-mono) !important;
+  background: linear-gradient(180deg, #ffc34d 0%, #f5a000 100%) !important;
+  color: #140d00 !important;
+}
+.wallet-adapter-collapse {
+  width: 100%;
+}
+
+/* ---------------------------------------------------------------- Phones
+   Mobile View rules: no sideways scroll, and 16px fields so iOS Safari does
+   not zoom when an input takes focus. */
+@media (max-width: 900px) {
+  html {
+    overflow-x: clip;
+  }
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Burger: three bars that fold into an X. */
+.burger span {
+  display: block;
+  width: 16px;
+  height: 1.5px;
+  background: currentColor;
+  transition: transform 0.22s ease, opacity 0.2s ease;
+}
+.burger[aria-expanded="true"] span:nth-child(1) {
+  transform: translateY(5.5px) rotate(45deg);
+}
+.burger[aria-expanded="true"] span:nth-child(2) {
+  opacity: 0;
+}
+.burger[aria-expanded="true"] span:nth-child(3) {
+  transform: translateY(-5.5px) rotate(-45deg);
 }

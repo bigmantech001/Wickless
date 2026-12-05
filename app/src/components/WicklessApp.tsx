@@ -11,8 +11,9 @@ import type { PerpMarketView, WicklessOverview } from "../lib/types";
 import type { Toast, ViewProps } from "./app-types";
 import { LiquidityView } from "./LiquidityView";
 import { ReplayView } from "./ReplayView";
+import { SigningOverlay } from "./SigningOverlay";
 import { TradeView } from "./TradeView";
-import { Button, Dot, Notice, Spinner, Tag, Wordmark, cx } from "./ui";
+import { Button, Notice, Spinner, Tag, Wordmark, cx } from "./ui";
 import { useWicklessActions } from "./useWicklessActions";
 
 type Tab = "trade" | "liquidity" | "replay";
@@ -104,10 +105,10 @@ export function WicklessApp() {
   const market: PerpMarketView | null = markets.find((m) => m.symbol === symbolParam) ?? markets[0] ?? null;
   const isMainnet = overview?.cluster === "mainnet-beta";
   const features = overview?.features;
-  const tabs: { id: Tab; label: string }[] = [
+  const tabs: { id: Tab; label: string; short?: string }[] = [
     { id: "trade", label: "Trade" },
     { id: "liquidity", label: "Liquidity" },
-    ...(features?.replay ? [{ id: "replay" as const, label: "Wick replay" }] : []),
+    ...(features?.replay ? [{ id: "replay" as const, label: "Wick replay", short: "Replay" }] : []),
   ];
   const activeTab = tabs.some((t) => t.id === tab) ? tab : "trade";
 
@@ -155,56 +156,110 @@ export function WicklessApp() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* Top bar */}
-      <header className="sticky top-0 z-30 border-b border-line bg-canvas">
-        <div className="mx-auto flex h-12 max-w-[1440px] items-center gap-3 px-4 sm:gap-6">
-          <Link href="/" aria-label="Wickless home" className="shrink-0">
-            <Wordmark compactOnMobile />
+      <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-md">
+        <div className="wrap-head flex h-14 items-stretch gap-3 sm:gap-5">
+          <Link href="/" aria-label="Wickless home" className="flex shrink-0 items-center">
+            <Wordmark compactOnMobile sub="perps terminal" />
           </Link>
-          <nav className="flex h-full min-w-0 items-stretch gap-0.5 overflow-x-auto" aria-label="Sections">
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setParam("tab", t.id)}
-                aria-current={activeTab === t.id ? "page" : undefined}
-                className={cx(
-                  "relative whitespace-nowrap px-2 text-[13px] font-medium transition-colors sm:px-2.5",
-                  activeTab === t.id ? "text-fg" : "text-fg-3 hover:text-fg-2"
-                )}
-              >
-                {t.label}
-                {activeTab === t.id && <span className="absolute inset-x-2.5 -bottom-px h-px bg-fg" />}
-              </button>
-            ))}
+          <span className="my-4 hidden w-px bg-line-strong sm:block" aria-hidden />
+          <nav
+            className="flex min-w-0 items-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            aria-label="Sections"
+          >
+            {tabs.map((t, i) => {
+              const active = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setParam("tab", t.id)}
+                  aria-current={active ? "page" : undefined}
+                  className={cx(
+                    "group relative flex items-center gap-2 whitespace-nowrap px-2 font-mono text-[11px] uppercase tracking-[0.04em] transition-colors sm:px-3.5 sm:text-[12px] sm:tracking-[0.1em]",
+                    active ? "text-fg" : "text-fg-3 hover:text-fg-2"
+                  )}
+                >
+                  <span className={cx("hidden text-[10px] sm:inline", active ? "text-band" : "text-fg-3/60")}>0{i + 1}</span>
+                  {t.short ? (
+                    <>
+                      <span className="sm:hidden">{t.short}</span>
+                      <span className="hidden sm:inline">{t.label}</span>
+                    </>
+                  ) : (
+                    t.label
+                  )}
+                  <span
+                    className={cx(
+                      "absolute inset-x-2 bottom-0 h-[2px] transition-colors sm:inset-x-3.5",
+                      active ? "bg-band shadow-[0_0_10px_rgba(255,178,36,0.6)]" : "bg-transparent group-hover:bg-line-strong"
+                    )}
+                  />
+                </button>
+              );
+            })}
           </nav>
 
-          <div className="ml-auto flex shrink-0 items-center gap-3">
+          <div className="ml-auto flex shrink-0 items-center gap-2.5">
             {overview && (
-              <span
-                className="hidden items-center gap-2 text-[12px] text-fg-3 md:inline-flex"
-                title={overview.online ? `${overview.rpcUrl} · slot ${overview.slot}` : overview.error}
-              >
-                <Dot tone={overview.online ? (isMainnet ? "up" : "band") : "down"} />
-                <span className="text-fg-2">{clusterLabel(overview.cluster)}</span>
-                {overview.online && <span>#{overview.slot.toLocaleString("en-US")}</span>}
-              </span>
-            )}
-            {overview && overview.walletMode !== "none" && (
-              <span className="hidden items-center gap-2 border-l border-line pl-3 text-[12px] sm:inline-flex">
-                {overview.walletMode === "demo" && <Tag>Demo account</Tag>}
-                <span className="text-fg-3">USDC</span>
-                <span className="font-medium text-fg">{formatUsd(overview.walletUsdc)}</span>
-                {features?.faucet && (
-                  <Button size="sm" variant="ghost" onClick={fundAccount} disabled={faucetBusy}>
-                    {faucetBusy ? <Spinner /> : null}
-                    Get test USDC
-                  </Button>
+              <div className="hidden h-9 items-stretch border border-line-strong bg-surface font-mono text-[11.5px] md:flex">
+                <span
+                  className="flex items-center gap-2 px-3"
+                  title={overview.online ? `${overview.rpcUrl} · slot ${overview.slot}` : overview.error}
+                >
+                  <span className={cx("led", overview.online ? (isMainnet ? "led-on" : "led-band") : "led-off")} />
+                  <span className="uppercase tracking-[0.08em] text-fg-2">{clusterLabel(overview.cluster)}</span>
+                  {overview.online && <span className="hidden text-fg-3 lg:inline">#{overview.slot.toLocaleString("en-US")}</span>}
+                </span>
+                {overview.walletMode !== "none" && (
+                  <span className="flex items-center gap-2.5 border-l border-line-strong px-3">
+                    <span className="text-[10px] uppercase tracking-[0.12em] text-fg-3">{overview.walletMode === "demo" ? "Demo acct" : "Wallet"}</span>
+                    <span className="font-semibold text-fg">{formatUsd(overview.walletUsdc)}</span>
+                    <span className="text-fg-3">USDC</span>
+                  </span>
                 )}
-              </span>
+                {features?.faucet && overview.walletMode !== "none" && (
+                  <button
+                    type="button"
+                    onClick={fundAccount}
+                    disabled={faucetBusy}
+                    title="Mint test USDC to this account"
+                    className="flex items-center gap-1.5 border-l border-line-strong px-3 font-semibold text-band transition-colors hover:bg-band-soft disabled:text-fg-3"
+                  >
+                    {faucetBusy ? <Spinner /> : <span aria-hidden>+</span>}
+                    Test USDC
+                  </button>
+                )}
+              </div>
             )}
             <WalletMultiButton />
           </div>
         </div>
+        {/* Phones: the status strip above is hidden, so cluster, balance and the faucet get their own row. */}
+        {overview && (
+          <div className="flex h-10 items-stretch border-t border-line font-mono text-[11.5px] md:hidden">
+            <span className="flex items-center gap-2 px-3">
+              <span className={cx("led", overview.online ? (isMainnet ? "led-on" : "led-band") : "led-off")} />
+              <span className="uppercase tracking-[0.08em] text-fg-2">{clusterLabel(overview.cluster)}</span>
+            </span>
+            {overview.walletMode !== "none" && (
+              <span className="flex min-w-0 items-center gap-2 border-l border-line px-3">
+                <span className="text-[10px] uppercase tracking-[0.12em] text-fg-3">{overview.walletMode === "demo" ? "Demo" : "Wallet"}</span>
+                <span className="truncate font-semibold text-fg">{formatUsd(overview.walletUsdc)}</span>
+              </span>
+            )}
+            {features?.faucet && overview.walletMode !== "none" && (
+              <button
+                type="button"
+                onClick={fundAccount}
+                disabled={faucetBusy}
+                className="ml-auto flex shrink-0 items-center gap-1.5 border-l border-line px-3 font-semibold text-band active:bg-band-soft disabled:text-fg-3"
+              >
+                {faucetBusy ? <Spinner /> : <span aria-hidden>+</span>}
+                Test USDC
+              </button>
+            )}
+          </div>
+        )}
       </header>
 
       {/* Banners */}
@@ -247,7 +302,7 @@ export function WicklessApp() {
             <Spinner /> Loading markets
           </div>
         ) : !overview ? null : markets.length === 0 && activeTab !== "replay" ? (
-          <div className="rounded-md border border-line bg-surface px-6 py-16 text-center">
+          <div data-label="markets" className="frame px-6 py-16 text-center">
             <p className="text-[14px] text-fg">No markets on {clusterLabel(overview.cluster)} yet</p>
             <p className="mt-1 text-[13px] text-fg-3">
               {overview.cluster === "localnet"
@@ -285,6 +340,7 @@ export function WicklessApp() {
         </div>
       </footer>
 
+      <SigningOverlay />
       <Toasts toasts={toasts} overview={overview} onDismiss={(id) => setToasts((p) => p.filter((t) => t.id !== id))} />
     </div>
   );
@@ -312,8 +368,8 @@ function MarketBar({
               aria-selected={m.symbol === market.symbol}
               onClick={() => onSelect(m.symbol)}
               className={cx(
-                "h-8 rounded-sm px-3 text-[13px] font-medium transition-colors",
-                m.symbol === market.symbol ? "bg-raised text-fg" : "text-fg-3 hover:text-fg-2"
+                "h-8 border px-3 font-mono text-[12px] font-semibold tracking-[0.04em] transition-colors",
+                m.symbol === market.symbol ? "border-band bg-band-soft text-band" : "border-transparent text-fg-3 hover:border-line-strong hover:text-fg-2"
               )}
             >
               {m.symbol}
@@ -322,8 +378,8 @@ function MarketBar({
         </div>
 
         <div className="flex items-baseline gap-2">
-          <span className="text-[20px] font-medium tracking-tight">{formatPrice(market.price)}</span>
-          <span className="text-[12px] text-fg-3">
+          <span className="font-mono text-[22px] font-bold tracking-tight text-fg">{formatPrice(market.price)}</span>
+          <span className="font-mono text-[11px] text-fg-3">
             {market.oracleSource === "pyth" ? "Pyth" : "Test oracle"} · {formatAge(market.priceAgeSecs)} ago
           </span>
           {market.priceStale && <Tag tone="warn">Price stale</Tag>}
@@ -359,8 +415,8 @@ function MarketBar({
 function BarStat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex flex-col">
-      <dt className="text-fg-3">{label}</dt>
-      <dd className="mt-0.5 text-[13px] text-fg">{value}</dd>
+      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-fg-3">{label}</dt>
+      <dd className="mt-1 font-mono text-[12.5px] text-fg">{value}</dd>
     </div>
   );
 }
@@ -378,29 +434,32 @@ function Toasts({
   return (
     <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[360px] max-w-[calc(100vw-2rem)] flex-col gap-2" aria-live="polite">
       {toasts.map((t) => (
-        <div key={t.id} className="pointer-events-auto rounded-md border border-line-strong bg-raised px-3.5 py-3 text-[13px]">
+        <div
+          key={t.id}
+          className={cx(
+            "pointer-events-auto border border-l-2 border-line-strong bg-surface px-3.5 py-3 text-[13px] shadow-[0_8px_30px_rgba(0,0,0,0.5)]",
+            t.tone === "ok" ? "border-l-up" : "border-l-down"
+          )}
+        >
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-start gap-2">
-              <span className="mt-1.5">
-                <Dot tone={t.tone === "ok" ? "up" : "down"} />
-              </span>
               <div className="min-w-0">
-                <div className="font-medium text-fg">{t.title}</div>
+                <div className="font-semibold text-fg">{t.title}</div>
                 {t.detail && <div className="mt-0.5 break-words text-fg-2">{t.detail}</div>}
                 {t.signature && overview && (
                   <a
                     href={explorerUrl("tx", t.signature, overview.cluster, overview.rpcUrl)}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-1 inline-block text-fg-3 underline decoration-line-strong underline-offset-2 hover:text-fg"
+                    className="mt-1.5 inline-block font-mono text-[11.5px] text-band hover:underline"
                   >
                     View transaction
                   </a>
                 )}
               </div>
             </div>
-            <button type="button" onClick={() => onDismiss(t.id)} className="text-fg-3 hover:text-fg" aria-label="Dismiss">
-              ×
+            <button type="button" onClick={() => onDismiss(t.id)} className="font-mono text-[11px] uppercase tracking-[0.1em] text-fg-3 hover:text-fg" aria-label="Dismiss">
+              Close
             </button>
           </div>
         </div>

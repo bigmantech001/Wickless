@@ -9,22 +9,26 @@ export const cx = clsx;
 // Brand
 // ---------------------------------------------------------------------------
 
-/** A candle body with its lower wick cut off: the product in one glyph. */
+/** A candle whose lower wick is cut and caught by an amber band: the product in one glyph. */
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 16 16" aria-hidden className={cx("h-4 w-4", className)}>
-      <rect x="7.25" y="1" width="1.5" height="3" fill="currentColor" />
-      <rect x="4.5" y="4" width="7" height="8" rx="1" fill="currentColor" />
-      <rect x="7.25" y="13.5" width="1.5" height="1.5" fill="var(--color-band)" />
+    <svg viewBox="0 0 24 24" aria-hidden className={cx("h-6 w-6", className)}>
+      <rect x="0.5" y="0.5" width="23" height="23" fill="none" stroke="var(--color-band-dim)" />
+      <rect x="11.25" y="3" width="1.5" height="4" fill="var(--color-fg)" />
+      <rect x="7.5" y="7" width="9" height="9" fill="var(--color-fg)" />
+      <rect x="4" y="18" width="16" height="2" fill="var(--color-band)" />
     </svg>
   );
 }
 
-export function Wordmark({ className, compactOnMobile }: { className?: string; compactOnMobile?: boolean }) {
+export function Wordmark({ className, compactOnMobile, sub }: { className?: string; compactOnMobile?: boolean; sub?: string }) {
   return (
-    <span className={cx("inline-flex items-center gap-2 text-[15px] font-semibold tracking-tight text-fg", className)}>
+    <span className={cx("inline-flex items-center gap-2.5", className)}>
       <LogoMark />
-      <span className={cx(compactOnMobile && "hidden sm:inline")}>Wickless</span>
+      <span className={cx("leading-none", compactOnMobile && "hidden sm:block")}>
+        <span className="block text-[16px] font-extrabold tracking-tight text-fg">Wickless</span>
+        {sub && <span className="mt-1 block font-mono text-[9.5px] uppercase tracking-[0.16em] text-band/80">{sub}</span>}
+      </span>
     </span>
   );
 }
@@ -36,11 +40,13 @@ export function Wordmark({ className, compactOnMobile }: { className?: string; c
 type ButtonVariant = "primary" | "secondary" | "ghost" | "long" | "short";
 
 const BUTTON: Record<ButtonVariant, string> = {
-  primary: "bg-fg text-canvas hover:bg-white disabled:bg-raised disabled:text-fg-3",
-  secondary: "border border-line-strong bg-raised text-fg hover:border-fg-3 disabled:text-fg-3 disabled:hover:border-line-strong",
-  ghost: "text-fg-2 hover:bg-raised hover:text-fg disabled:text-fg-3 disabled:hover:bg-transparent",
-  long: "bg-up text-canvas hover:brightness-110 disabled:bg-raised disabled:text-fg-3",
-  short: "bg-down text-canvas hover:brightness-110 disabled:bg-raised disabled:text-fg-3",
+  primary:
+    "border border-band bg-[linear-gradient(180deg,#ffc34d_0%,#f5a000_100%)] text-[#140d00] shadow-[0_0_18px_rgba(255,178,36,0.22)] hover:bg-[linear-gradient(180deg,#ffd06b_0%,#ffb224_100%)] hover:shadow-[0_0_26px_rgba(255,178,36,0.38)] disabled:border-line-strong disabled:bg-none disabled:bg-raised disabled:text-fg-3 disabled:shadow-none",
+  secondary:
+    "border border-line-strong bg-white/[0.02] text-fg hover:border-band hover:bg-band-soft disabled:text-fg-3 disabled:hover:border-line-strong disabled:hover:bg-transparent",
+  ghost: "border border-transparent text-fg-2 hover:text-band disabled:text-fg-3 disabled:hover:text-fg-3",
+  long: "border border-up bg-up text-[#00140b] shadow-[0_0_18px_rgba(37,214,149,0.2)] hover:brightness-110 disabled:border-line-strong disabled:bg-raised disabled:text-fg-3 disabled:shadow-none",
+  short: "border border-down bg-down text-[#1a0002] shadow-[0_0_18px_rgba(255,90,95,0.2)] hover:brightness-110 disabled:border-line-strong disabled:bg-raised disabled:text-fg-3 disabled:shadow-none",
 };
 
 export function Button({
@@ -54,10 +60,32 @@ export function Button({
       type="button"
       {...props}
       className={cx(
-        "inline-flex items-center justify-center gap-1.5 rounded-sm font-medium transition-colors disabled:cursor-not-allowed",
-        size === "sm" && "h-7 px-2.5 text-[12px]",
-        size === "md" && "h-8 px-3 text-[13px]",
-        size === "lg" && "h-10 px-4 text-[14px]",
+        "inline-flex items-center justify-center gap-2 font-mono font-semibold tracking-[0.01em] transition-all disabled:cursor-not-allowed",
+        size === "sm" && "h-7 px-2.5 text-[11.5px]",
+        size === "md" && "h-8 px-3.5 text-[12.5px]",
+        size === "lg" && "h-11 px-5 text-[13.5px]",
+        BUTTON[variant],
+        className
+      )}
+    />
+  );
+}
+
+/** Same look as Button, for links. */
+export function ButtonLink({
+  variant = "secondary",
+  size = "md",
+  className,
+  ...props
+}: React.AnchorHTMLAttributes<HTMLAnchorElement> & { variant?: ButtonVariant; size?: "sm" | "md" | "lg" }) {
+  return (
+    <a
+      {...props}
+      className={cx(
+        "inline-flex items-center justify-center gap-2 font-mono font-semibold tracking-[0.01em] transition-all",
+        size === "sm" && "h-7 px-2.5 text-[11.5px]",
+        size === "md" && "h-8 px-3.5 text-[12.5px]",
+        size === "lg" && "h-11 px-5 text-[13.5px]",
         BUTTON[variant],
         className
       )}
@@ -80,7 +108,7 @@ export function Segmented<T extends string>({
   size?: "sm" | "md";
 }) {
   return (
-    <div role="tablist" className={cx("inline-flex rounded-sm border border-line bg-canvas p-0.5", className)}>
+    <div role="tablist" className={cx("inline-flex border border-line-strong bg-surface p-0.5", className)}>
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -91,14 +119,14 @@ export function Segmented<T extends string>({
             aria-selected={active}
             onClick={() => onChange(o.value)}
             className={cx(
-              "flex-1 rounded-[3px] px-3 font-medium transition-colors",
-              size === "sm" ? "h-6 text-[12px]" : "h-7 text-[13px]",
+              "flex-1 px-3 font-mono font-medium transition-colors",
+              size === "sm" ? "h-6 text-[11.5px]" : "h-8 text-[12.5px]",
               active
                 ? o.tone === "up"
-                  ? "bg-up/15 text-up"
+                  ? "bg-up/15 text-up shadow-[inset_0_0_0_1px_rgba(37,214,149,0.4)]"
                   : o.tone === "down"
-                    ? "bg-down/15 text-down"
-                    : "bg-raised text-fg"
+                    ? "bg-down/15 text-down shadow-[inset_0_0_0_1px_rgba(255,90,95,0.4)]"
+                    : "bg-band-soft text-band shadow-[inset_0_0_0_1px_var(--color-band-dim)]"
                 : "text-fg-3 hover:text-fg-2"
             )}
           >
@@ -137,15 +165,15 @@ export function NumberField({
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between text-[12px]">
-        <label htmlFor={id} className="text-fg-2">
+        <label htmlFor={id} className="font-medium text-fg-2">
           {label}
         </label>
-        {hint && <span className="text-fg-3">{hint}</span>}
+        {hint && <span className="font-mono text-[11px] text-fg-3">{hint}</span>}
       </div>
       <div
         className={cx(
-          "flex h-9 items-center rounded-sm border bg-canvas px-2.5 transition-colors focus-within:border-fg-3",
-          invalid ? "border-down/60" : "border-line",
+          "flex h-10 items-center border bg-raised px-3 transition-colors focus-within:border-band focus-within:shadow-[0_0_0_3px_var(--color-band-soft)]",
+          invalid ? "border-down/60" : "border-line-strong",
           disabled && "opacity-60"
         )}
       >
@@ -158,9 +186,9 @@ export function NumberField({
           min={min}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
-          className="w-full min-w-0 bg-transparent text-[14px] text-fg outline-none placeholder:text-fg-3"
+          className="w-full min-w-0 bg-transparent font-mono text-[14px] text-fg outline-none placeholder:text-fg-3"
         />
-        {suffix && <span className="ml-2 shrink-0 text-[12px] text-fg-3">{suffix}</span>}
+        {suffix && <span className="ml-2 shrink-0 font-mono text-[11px] text-fg-3">{suffix}</span>}
       </div>
     </div>
   );
@@ -172,22 +200,27 @@ export function NumberField({
 
 export function Panel({
   title,
+  label,
   actions,
   children,
   className,
   bodyClassName,
+  signal,
 }: {
   title?: React.ReactNode;
+  /** Mono tab label cut into the top border. */
+  label?: string;
   actions?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
   bodyClassName?: string;
+  signal?: boolean;
 }) {
   return (
-    <section className={cx("rounded-md border border-line bg-surface", className)}>
+    <section data-label={label} className={cx("frame", signal && "frame-signal", className)}>
       {(title || actions) && (
-        <header className="flex min-h-10 items-center justify-between gap-3 border-b border-line px-4">
-          <h2 className="text-[13px] font-medium text-fg">{title}</h2>
+        <header className="flex min-h-11 items-center justify-between gap-3 border-b border-line px-4 pt-0.5">
+          <h2 className="text-[13px] font-semibold tracking-tight text-fg">{title}</h2>
           {actions && <div className="flex items-center gap-2">{actions}</div>}
         </header>
       )}
@@ -212,10 +245,10 @@ export function Stat({
 }) {
   return (
     <div className={cx("min-w-0", className)}>
-      <div className="truncate text-[12px] text-fg-3">{label}</div>
+      <div className="kicker truncate !text-[10px]">{label}</div>
       <div
         className={cx(
-          "mt-0.5 truncate text-[14px] font-medium",
+          "mt-1.5 truncate font-mono text-[16px] font-semibold tracking-tight",
           tone === "up" && "text-up",
           tone === "down" && "text-down",
           tone === "band" && "text-band",
@@ -225,7 +258,7 @@ export function Stat({
       >
         {value}
       </div>
-      {sub && <div className="mt-0.5 truncate text-[12px] text-fg-3">{sub}</div>}
+      {sub && <div className="mt-1 truncate text-[12px] text-fg-3">{sub}</div>}
     </div>
   );
 }
@@ -247,8 +280,8 @@ export function Row({
       <span className="text-fg-3">{label}</span>
       <span
         className={cx(
-          "text-right",
-          strong ? "font-medium" : "",
+          "text-right font-mono text-[12.5px]",
+          strong ? "font-semibold" : "",
           tone === "up" && "text-up",
           tone === "down" && "text-down",
           tone === "band" && "text-band",
@@ -274,12 +307,11 @@ export function Tag({
   return (
     <span
       className={cx(
-        "inline-flex h-5 items-center rounded-[3px] px-1.5 text-[11px] font-medium",
-        tone === "neutral" && "bg-raised text-fg-2",
-        tone === "up" && "bg-up/12 text-up",
-        tone === "down" && "bg-down/12 text-down",
-        tone === "band" && "bg-band-soft text-band",
-        tone === "warn" && "bg-band-soft text-band",
+        "inline-flex h-5 items-center border px-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.06em]",
+        tone === "neutral" && "border-line-strong text-fg-2",
+        tone === "up" && "border-up/40 bg-up/10 text-up",
+        tone === "down" && "border-down/40 bg-down/10 text-down",
+        (tone === "band" || tone === "warn") && "border-band-dim bg-band-soft text-band",
         className
       )}
     >
@@ -293,11 +325,10 @@ export function Dot({ tone }: { tone: "up" | "down" | "muted" | "band" }) {
     <span
       aria-hidden
       className={cx(
-        "inline-block h-1.5 w-1.5 shrink-0 rounded-full",
-        tone === "up" && "bg-up",
-        tone === "down" && "bg-down",
-        tone === "band" && "bg-band",
-        tone === "muted" && "bg-fg-3"
+        "led",
+        tone === "up" && "led-on",
+        tone === "down" && "led-off",
+        tone === "band" && "led-band"
       )}
     />
   );
@@ -307,12 +338,12 @@ export function Dot({ tone }: { tone: "up" | "down" | "muted" | "band" }) {
 export function Meter({ pct, tone = "neutral" }: { pct: number; tone?: "neutral" | "band" | "down" | "up" }) {
   const clamped = Math.max(0, Math.min(100, pct));
   return (
-    <div className="h-1 w-full overflow-hidden rounded-full bg-raised">
+    <div className="h-1 w-full overflow-hidden bg-raised">
       <div
         className={cx(
-          "h-full rounded-full",
+          "h-full",
           tone === "neutral" && "bg-fg-2",
-          tone === "band" && "bg-band",
+          tone === "band" && "bg-band shadow-[0_0_8px_var(--color-band)]",
           tone === "down" && "bg-down",
           tone === "up" && "bg-up"
         )}
@@ -337,10 +368,10 @@ export function Notice({
     <div
       role={tone === "error" ? "alert" : "status"}
       className={cx(
-        "flex items-start justify-between gap-3 rounded-sm border px-3 py-2 text-[13px]",
-        tone === "neutral" && "border-line bg-raised text-fg-2",
-        tone === "warn" && "border-band/30 bg-band-soft text-fg",
-        tone === "error" && "border-down/30 bg-down/10 text-fg",
+        "flex items-start justify-between gap-3 border border-l-[3px] px-3.5 py-2.5 text-[13px]",
+        tone === "neutral" && "border-line-strong border-l-fg-3 bg-surface text-fg-2",
+        tone === "warn" && "border-band-dim border-l-band bg-[linear-gradient(90deg,rgba(255,178,36,0.07),transparent_50%)] text-fg",
+        tone === "error" && "border-down/40 border-l-down bg-[linear-gradient(90deg,rgba(255,90,95,0.08),transparent_50%)] text-fg",
         className
       )}
     >
@@ -351,7 +382,7 @@ export function Notice({
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <div className="px-4 py-10 text-center text-[13px] text-fg-3">{children}</div>;
+  return <div className="px-4 py-12 text-center font-mono text-[12px] text-fg-3">{children}</div>;
 }
 
 export function Spinner({ className }: { className?: string }) {
@@ -368,7 +399,7 @@ export function Th({ children, align = "left", className }: { children?: React.R
   return (
     <th
       className={cx(
-        "h-8 whitespace-nowrap border-b border-line px-3 text-[12px] font-normal text-fg-3 first:pl-4 last:pr-4",
+        "h-9 whitespace-nowrap border-b border-line-strong px-3 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] text-fg-3 first:pl-4 last:pr-4",
         align === "right" ? "text-right" : "text-left",
         className
       )}
@@ -382,8 +413,8 @@ export function Td({ children, align = "left", className }: { children?: React.R
   return (
     <td
       className={cx(
-        "h-10 whitespace-nowrap border-b border-line/60 px-3 text-[13px] first:pl-4 last:pr-4",
-        align === "right" ? "text-right" : "text-left",
+        "h-11 whitespace-nowrap border-b border-line px-3 text-[13px] first:pl-4 last:pr-4",
+        align === "right" ? "text-right font-mono text-[12.5px]" : "text-left",
         className
       )}
     >

@@ -15,6 +15,7 @@ import { errorMessage, postJson } from "../lib/client";
 import type { BandPositionView, PerpMarketView } from "../lib/types";
 import type { ViewProps } from "./app-types";
 import { ExposureChart } from "./ExposureChart";
+import { MarketChart, type ChartOverlay } from "./charts/MarketChart";
 import { Button, Empty, Meter, NumberField, Panel, Row, Segmented, Spinner, Stat, Tag, Td, Th, cx, toneOf } from "./ui";
 
 export function TradeView(props: ViewProps) {
@@ -159,10 +160,24 @@ function MarketTrade({
         ? actionBlock.reason
         : `Open ${side} · ${leverage.toFixed(1)}x`;
 
+  const ovEntry = focus ? focus.entryPrice : price;
+  const ovLow = focus ? focus.bandLow : bandLow;
+  const ovHigh = focus ? focus.bandHigh : bandHigh;
+  const ovLiq = focus ? focus.hardPerpLiqPrice : preview.notional > 0 ? preview.hardLiqPrice : undefined;
+  const ovLabel = focus ? `position #${focus.positionId}` : "order preview";
+  const ovValid = Boolean(focus) || preview.valid;
+  const overlay: ChartOverlay | null =
+    ovValid && ovHigh > ovLow ? { entry: ovEntry, bandLow: ovLow, bandHigh: ovHigh, hardLiq: ovLiq, label: ovLabel } : null;
+
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="min-w-0 space-y-3">
+      {/* Phones flatten both columns (display: contents) and reorder: chart, order form, exposure, positions, oracle. */}
+      <div className="min-w-0 space-y-3 max-lg:contents">
+        <div className="min-w-0 max-lg:order-1">
+          <MarketChart market={market} overlay={overlay} />
+        </div>
         <Panel
+          className="max-lg:order-3"
           title={
             focus ? (
               <span className="flex items-center gap-2">
@@ -213,11 +228,11 @@ function MarketTrade({
             />
           )}
         </Panel>
-        {positions}
+        <div className="min-w-0 max-lg:order-4">{positions}</div>
       </div>
 
-      <div className="space-y-3">
-        <Panel title="New position">
+      <div className="min-w-0 space-y-3 max-lg:contents">
+        <Panel title="New position" className="max-lg:order-2">
           <div className="space-y-4">
             <Segmented
               className="w-full"
@@ -356,7 +371,9 @@ function MarketTrade({
         </Panel>
 
         {overview.features.oracleControls && market.oracleSource === "manual" && (
-          <OraclePanel key={market.symbol} market={market} notify={notify} refresh={refresh} />
+          <div className="min-w-0 max-lg:order-5">
+            <OraclePanel key={market.symbol} market={market} notify={notify} refresh={refresh} />
+          </div>
         )}
       </div>
     </div>
