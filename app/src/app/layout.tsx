@@ -12,7 +12,13 @@ const mono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
+// Absolute base for share-card URLs. On Vercel the production domain is used automatically.
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3020");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Wickless — perpetuals without a liquidation cliff",
   description:
     "Leveraged perpetuals on Solana where a price band you choose replaces the liquidation price. Positions de-lever through the band and re-lever if price recovers.",

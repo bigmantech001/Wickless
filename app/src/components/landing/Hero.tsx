@@ -4,7 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import type { WicklessOverview } from "../../lib/types";
 import { ButtonLink, Tag, cx } from "../ui";
 import { FRAMES, HARD_LIQ, HIGH, LIQ_FRAME, LOW, MAX_QTY, weight } from "./flash-wick";
-import { StatusPanel } from "./live";
+import { StatusLine } from "./live";
+import { TryTicket } from "./TryTicket";
 
 const usd = (v: number) => `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -84,14 +85,16 @@ export function Hero({ live }: { live: WicklessOverview | null }) {
         <br />
         <span className="glow-band text-band">Different ending.</span>
       </h1>
-      <div className="mt-10 grid items-end gap-10 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <p className="max-w-[60ch] text-[17px] leading-relaxed text-fg-2 sm:text-[18px]">{LEDE}</p>
-          <div className="mt-8">
+      {/* Phones: copy, then the trade ticket, then the CTAs. Desktop: copy and CTAs left, ticket right. */}
+      <div className="mt-10 grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
+        <div className="max-lg:contents lg:col-span-7 lg:pt-2">
+          <p className="max-w-[60ch] text-[17px] leading-relaxed text-fg-2 max-lg:order-1 sm:text-[18px]">{LEDE}</p>
+          <div className="max-lg:order-3 lg:mt-8">
             <Ctas />
           </div>
+          <StatusLine data={live} className="border-t border-line pt-5 max-lg:order-4 lg:mt-8" />
         </div>
-        <StatusPanel data={live} className="lg:col-span-5" />
+        <TryTicket live={live} className="max-lg:order-2 lg:col-span-5" />
       </div>
 
       <div data-hero-widget data-label="same price path · two positions" className="frame frame-signal mt-14">

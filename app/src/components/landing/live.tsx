@@ -31,42 +31,25 @@ export function useLiveOverview(): WicklessOverview | null {
   return data;
 }
 
-/** Network / program / stack status cells under the hero copy. */
-export function StatusPanel({ data, className }: { data: WicklessOverview | null; className?: string }) {
+/** One-line network / program / stack status under the hero copy. */
+export function StatusLine({ data, className }: { data: WicklessOverview | null; className?: string }) {
   const online = Boolean(data?.online && data.markets.length > 0);
   return (
-    <div data-label="sys.status" className={cx("frame grid grid-cols-2 sm:grid-cols-[auto_auto_1fr]", className)}>
-      <Cell k="Network" className="col-span-2 sm:col-span-1">
+    <div className={cx("flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11.5px] text-fg-3", className)}>
+      <span className="flex items-center gap-2">
         <span className={cx("led", data ? (data.online ? "led-on" : "led-off") : "")} />
         Solana {data ? clusterLabel(data.cluster).toLowerCase() : "…"}
         {data?.online && <b className="font-semibold text-band">#{data.slot.toLocaleString("en-US")}</b>}
-      </Cell>
-      <Cell k="Program" className="border-t border-line sm:border-l sm:border-t-0">
-        <span className={cx("led", online ? "led-band" : "")} />
-        {data ? (
-          online ? (
-            <a className="hover:text-fg" href={explorerUrl("address", data.programId, data.cluster, data.rpcUrl)} target="_blank" rel="noreferrer">
-              {shortAddress(data.programId)}
-            </a>
-          ) : (
-            "offline"
-          )
-        ) : (
-          "…"
-        )}
-      </Cell>
-      <Cell k="Stack" className="border-l border-t border-line sm:border-t-0">
+      </span>
+      {data && online && (
+        <a className="flex items-center gap-2 transition-colors hover:text-fg" href={explorerUrl("address", data.programId, data.cluster, data.rpcUrl)} target="_blank" rel="noreferrer">
+          <span className="led led-band" />
+          program {shortAddress(data.programId)} ↗
+        </a>
+      )}
+      <span>
         Anchor <span className="text-band">·</span> Pyth <span className="text-band">·</span> USDC
-      </Cell>
-    </div>
-  );
-}
-
-function Cell({ k, children, className }: { k: string; children: React.ReactNode; className?: string }) {
-  return (
-    <div className={cx("flex min-w-0 flex-col gap-1.5 px-4 pb-3 pt-4", className)}>
-      <span className="kicker !text-[10px]">{k}</span>
-      <span className="flex items-center gap-2 whitespace-nowrap font-mono text-[12.5px] text-fg-2">{children}</span>
+      </span>
     </div>
   );
 }

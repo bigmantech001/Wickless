@@ -892,6 +892,77 @@ export async function closePosition(params: { wallet?: PublicKey; symbol: string
   return { ...result, positionId: params.positionId };
 }
 
+/** Landing-page quick trade: fixed size, band from the same formula as the app, demo trader only. */
+export const TRY_COLLATERAL_USDC = 100;
+export const TRY_LEVERAGES = [3, 5, 10] as const;
+
+export async function tryOpen(params: { symbol: string; isLong: boolean; leverage: number }) {
+  if (!TRY_LEVERAGES.includes(params.leverage as (typeof TRY_LEVERAGES)[number])) {
+    throw new RequestError(`leverage must be one of ${TRY_LEVERAGES.join(", ")}`);
+  }
+  await ensureSeeded();
+  const trader = requireTrader();
+  const program = getProgram();
+  const pm = await fetchPricedMarket(program, params.symbol);
+  if (isPyth(pm.account) && nowSecs() - pm.priceUpdatedAt > pm.account.maxPriceAgeSecs) {
+    throw new RequestError(`The ${params.symbol} price feed is refreshing, try again in a few seconds`, 503);
+  }
+  const leverage = Math.min(params.leverage, pm.account.maxLeverageBps / 10_000);
+
+  // Keep the shared demo account stocked with test USDC so the button keeps working.
+  const admin = serverKeys().admin;
+  if (admin && (await getUsdcBalance(trader.publicKey, pm.account.collateralMint)) < TRY_COLLATERAL_USDC * 5) {
+    await mintUsdc(admin, pm.account.collateralMint, trader.publicKey, 10_000).catch(() => undefined);
+  }
+
+  const { bandLow, bandHigh } = computeSmartBand(pm.price, params.isLong, leverage);
+  const result = await openPosition({
+    symbol: params.symbol,
+    collateralUsdc: TRY_COLLATERAL_USDC,
+    leverage,
+    isLong: params.isLong,
+    bandLow,
+    bandHigh,
+  });
+  return {
+    ...result,
+    symbol: params.symbol,
+    isLong: params.isLong,
+    leverage,
+    collateralUsdc: TRY_COLLATERAL_USDC,
+    notional: TRY_COLLATERAL_USDC * leverage,
+    entryPrice: pm.price,
+    bandLow,
+    bandHigh,
+  };
+}
+
+export interface PositionCard {
+  position: BandPositionView;
+  leverage: number;
+  cluster: Cluster;
+  rpcUrl: string;
+}
+
+/** Everything a share card shows, read from the position account (closed positions stay on chain). */
+export async function getPositionCard(address: string): Promise<PositionCard | null> {
+  let key: PublicKey;
+  try {
+    key = new PublicKey(address);
+  } catch {
+    return null;
+  }
+  const program = getProgram();
+  const account = await program.account.bandPosition.fetchNullable(key).catch(() => null);
+  if (!account) return null;
+  const { priced, vaultInfos } = await loadMarkets(program);
+  const i = priced.findIndex((pm) => pm.key.equals(account.market));
+  if (i < 0) return null;
+  const position = buildPositionView(key, account, buildMarketView(priced[i], vaultInfos[i]));
+  const leverage = position.collateralDeposited > 0 ? (position.maxBaseQty * position.entryPrice) / position.collateralDeposited : 0;
+  return { position, leverage, cluster: CLUSTER, rpcUrl: RPC_URL };
+}
+
 // ---------------------------------------------------------------------------
 // LP vault
 // ---------------------------------------------------------------------------

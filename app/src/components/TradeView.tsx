@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   computeSmartBand,
   formatCompactUsd,
@@ -15,12 +16,15 @@ import { errorMessage, postJson } from "../lib/client";
 import type { BandPositionView, PerpMarketView } from "../lib/types";
 import type { ViewProps } from "./app-types";
 import { ExposureChart } from "./ExposureChart";
+import { TradeCardModal } from "./TradeCardModal";
 import { MarketChart, type ChartOverlay } from "./charts/MarketChart";
 import { Button, Empty, Meter, NumberField, Panel, Row, Segmented, Spinner, Stat, Tag, Td, Th, cx, toneOf } from "./ui";
 
 export function TradeView(props: ViewProps) {
   const { overview, market } = props;
-  const [selected, setSelected] = useState<string | null>(null);
+  // ?position=<address> (from the landing-page quick trade) opens with that position in focus.
+  const initial = useSearchParams().get("position");
+  const [selected, setSelected] = useState<string | null>(initial);
   if (!market) return null;
 
   const open = overview.positions.filter((p) => p.isOpen);
@@ -465,8 +469,11 @@ function PositionsPanel({
 }: ViewProps & { selected: string | null; onSelect: (p: BandPositionView) => void }) {
   const [view, setView] = useState<"open" | "history">("open");
   const [closing, setClosing] = useState<string | null>(null);
+  const [share, setShare] = useState<BandPositionView | null>(null);
   const open = overview.positions.filter((p) => p.isOpen);
   const closed = overview.positions.filter((p) => !p.isOpen);
+  // Prefer the refreshed (closed) copy of the position being shared.
+  const shareTarget = share ? (overview.positions.find((p) => p.address === share.address) ?? share) : null;
 
   const close = async (p: BandPositionView) => {
     setClosing(p.address);
@@ -474,6 +481,7 @@ function PositionsPanel({
       const res = await send<{ positionId: number }>("/api/close", { symbol: p.symbol, positionId: p.positionId });
       notify({ tone: "ok", title: `Closed ${p.symbol} #${p.positionId}`, signature: res.signature });
       await refresh();
+      setShare(p);
     } catch (err) {
       notify({ tone: "error", title: "Couldn't close the position", detail: errorMessage(err, "Transaction failed") });
     } finally {
@@ -482,130 +490,139 @@ function PositionsPanel({
   };
 
   return (
-    <Panel
-      bodyClassName="overflow-x-auto"
-      title={
-        <Segmented
-          size="sm"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "open", label: `Open ${open.length || ""}`.trim() },
-            { value: "history", label: "History" },
-          ]}
-        />
-      }
-      actions={overview.walletAddress ? <span className="text-[12px] text-fg-3">{overview.walletMode === "demo" ? "Demo account" : "Your wallet"}</span> : undefined}
-    >
-      {overview.walletMode === "none" ? (
-        <Empty>Connect a wallet to see your positions.</Empty>
-      ) : view === "open" ? (
-        open.length === 0 ? (
-          <Empty>No open positions.</Empty>
+    <>
+      {shareTarget && <TradeCardModal position={shareTarget} onClose={() => setShare(null)} />}
+      <Panel
+        bodyClassName="overflow-x-auto"
+        title={
+          <Segmented
+            size="sm"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "open", label: `Open ${open.length || ""}`.trim() },
+              { value: "history", label: "History" },
+            ]}
+          />
+        }
+        actions={overview.walletAddress ? <span className="text-[12px] text-fg-3">{overview.walletMode === "demo" ? "Demo account" : "Your wallet"}</span> : undefined}
+      >
+        {overview.walletMode === "none" ? (
+          <Empty>Connect a wallet to see your positions.</Empty>
+        ) : view === "open" ? (
+          open.length === 0 ? (
+            <Empty>No open positions.</Empty>
+          ) : (
+            <table className="w-full">
+              <thead>
+                <tr>
+                  <Th>Market</Th>
+                  <Th>Exposure</Th>
+                  <Th align="right">Size</Th>
+                  <Th align="right">Entry</Th>
+                  <Th align="right">Mark</Th>
+                  <Th align="right">Band</Th>
+                  <Th align="right">Equity</Th>
+                  <Th align="right">PnL</Th>
+                  <Th align="right" />
+                </tr>
+              </thead>
+              <tbody>
+                {open.map((p) => (
+                  <tr
+                    key={p.address}
+                    onClick={() => onSelect(p)}
+                    className={cx("cursor-pointer transition-colors hover:bg-raised/60", selected === p.address && "bg-raised")}
+                  >
+                    <Td>
+                      <div className="flex items-center gap-2">
+                        <span className={cx("h-4 w-0.5 rounded-full", p.isLong ? "bg-up" : "bg-down")} />
+                        <span className="font-medium">{p.symbol}</span>
+                        <span className={cx("text-[12px]", p.isLong ? "text-up" : "text-down")}>{p.isLong ? "Long" : "Short"}</span>
+                        <span className="text-[12px] text-fg-3">#{p.positionId}</span>
+                      </div>
+                    </Td>
+                    <Td>
+                      <div className="flex w-28 items-center gap-2">
+                        <Meter pct={p.exposurePct} tone={p.exposurePct < 99.5 ? "band" : "neutral"} />
+                        <span className="w-9 shrink-0 text-right text-[12px] text-fg-2">{p.exposurePct.toFixed(0)}%</span>
+                      </div>
+                    </Td>
+                    <Td align="right">{formatQty(p.activeBaseQty)}</Td>
+                    <Td align="right">{formatPrice(p.entryPrice)}</Td>
+                    <Td align="right">{formatPrice(p.currentPrice)}</Td>
+                    <Td align="right" className="text-band">
+                      {formatPrice(p.bandLow)}–{formatPrice(p.bandHigh)}
+                    </Td>
+                    <Td align="right">{formatUsd(p.liveEquity)}</Td>
+                    <Td align="right" className={cx(toneOf(p.unrealizedPnl) === "up" ? "text-up" : toneOf(p.unrealizedPnl) === "down" ? "text-down" : "text-fg-2")}>
+                      {formatSignedUsd(p.unrealizedPnl)}
+                    </Td>
+                    <Td align="right">
+                      <Button
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void close(p);
+                        }}
+                        disabled={closing !== null}
+                      >
+                        {closing === p.address && <Spinner />}
+                        Close
+                      </Button>
+                    </Td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )
+        ) : closed.length === 0 ? (
+          <Empty>No closed positions yet.</Empty>
         ) : (
           <table className="w-full">
             <thead>
               <tr>
                 <Th>Market</Th>
-                <Th>Exposure</Th>
-                <Th align="right">Size</Th>
-                <Th align="right">Entry</Th>
-                <Th align="right">Mark</Th>
-                <Th align="right">Band</Th>
-                <Th align="right">Equity</Th>
-                <Th align="right">PnL</Th>
+                <Th align="right">Collateral</Th>
+                <Th align="right">Payout</Th>
+                <Th align="right">Realized PnL</Th>
+                <Th align="right">Fees</Th>
+                <Th align="right">Rebalances</Th>
+                <Th align="right">Closed</Th>
                 <Th align="right" />
               </tr>
             </thead>
             <tbody>
-              {open.map((p) => (
-                <tr
-                  key={p.address}
-                  onClick={() => onSelect(p)}
-                  className={cx("cursor-pointer transition-colors hover:bg-raised/60", selected === p.address && "bg-raised")}
-                >
+              {closed.map((p) => (
+                <tr key={p.address}>
                   <Td>
                     <div className="flex items-center gap-2">
-                      <span className={cx("h-4 w-0.5 rounded-full", p.isLong ? "bg-up" : "bg-down")} />
                       <span className="font-medium">{p.symbol}</span>
                       <span className={cx("text-[12px]", p.isLong ? "text-up" : "text-down")}>{p.isLong ? "Long" : "Short"}</span>
                       <span className="text-[12px] text-fg-3">#{p.positionId}</span>
                     </div>
                   </Td>
-                  <Td>
-                    <div className="flex w-28 items-center gap-2">
-                      <Meter pct={p.exposurePct} tone={p.exposurePct < 99.5 ? "band" : "neutral"} />
-                      <span className="w-9 shrink-0 text-right text-[12px] text-fg-2">{p.exposurePct.toFixed(0)}%</span>
-                    </div>
+                  <Td align="right">{formatUsd(p.collateralDeposited)}</Td>
+                  <Td align="right">{formatUsd(p.settledPayout ?? 0)}</Td>
+                  <Td align="right" className={cx(toneOf(p.realizedPnl ?? 0) === "up" ? "text-up" : toneOf(p.realizedPnl ?? 0) === "down" ? "text-down" : "text-fg-2")}>
+                    {formatSignedUsd(p.realizedPnl ?? 0)}
                   </Td>
-                  <Td align="right">{formatQty(p.activeBaseQty)}</Td>
-                  <Td align="right">{formatPrice(p.entryPrice)}</Td>
-                  <Td align="right">{formatPrice(p.currentPrice)}</Td>
-                  <Td align="right" className="text-band">
-                    {formatPrice(p.bandLow)}–{formatPrice(p.bandHigh)}
-                  </Td>
-                  <Td align="right">{formatUsd(p.liveEquity)}</Td>
-                  <Td align="right" className={cx(toneOf(p.unrealizedPnl) === "up" ? "text-up" : toneOf(p.unrealizedPnl) === "down" ? "text-down" : "text-fg-2")}>
-                    {formatSignedUsd(p.unrealizedPnl)}
+                  <Td align="right">{formatUsd(p.rebalanceFeesPaid + p.takerFeesPaid)}</Td>
+                  <Td align="right">{p.rebalanceTicks}</Td>
+                  <Td align="right" className="text-fg-3">
+                    {p.closedAt ? new Date(p.closedAt * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"}
                   </Td>
                   <Td align="right">
-                    <Button
-                      size="sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void close(p);
-                      }}
-                      disabled={closing !== null}
-                    >
-                      {closing === p.address && <Spinner />}
-                      Close
+                    <Button size="sm" onClick={() => setShare(p)}>
+                      Share
                     </Button>
                   </Td>
                 </tr>
               ))}
             </tbody>
           </table>
-        )
-      ) : closed.length === 0 ? (
-        <Empty>No closed positions yet.</Empty>
-      ) : (
-        <table className="w-full">
-          <thead>
-            <tr>
-              <Th>Market</Th>
-              <Th align="right">Collateral</Th>
-              <Th align="right">Payout</Th>
-              <Th align="right">Realized PnL</Th>
-              <Th align="right">Fees</Th>
-              <Th align="right">Rebalances</Th>
-              <Th align="right">Closed</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {closed.map((p) => (
-              <tr key={p.address}>
-                <Td>
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium">{p.symbol}</span>
-                    <span className={cx("text-[12px]", p.isLong ? "text-up" : "text-down")}>{p.isLong ? "Long" : "Short"}</span>
-                    <span className="text-[12px] text-fg-3">#{p.positionId}</span>
-                  </div>
-                </Td>
-                <Td align="right">{formatUsd(p.collateralDeposited)}</Td>
-                <Td align="right">{formatUsd(p.settledPayout ?? 0)}</Td>
-                <Td align="right" className={cx(toneOf(p.realizedPnl ?? 0) === "up" ? "text-up" : toneOf(p.realizedPnl ?? 0) === "down" ? "text-down" : "text-fg-2")}>
-                  {formatSignedUsd(p.realizedPnl ?? 0)}
-                </Td>
-                <Td align="right">{formatUsd(p.rebalanceFeesPaid + p.takerFeesPaid)}</Td>
-                <Td align="right">{p.rebalanceTicks}</Td>
-                <Td align="right" className="text-fg-3">
-                  {p.closedAt ? new Date(p.closedAt * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"}
-                </Td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </Panel>
+        )}
+      </Panel>
+    </>
   );
 }
