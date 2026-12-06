@@ -1191,8 +1191,11 @@ export async function runOnChainWickReplay(presetId: ReplayPresetId): Promise<Wi
   const market = marketPda(REPLAY_MARKET);
   const vault = vaultPda(market);
 
-  const setPrice = (price: number) =>
-    adminProg.methods.updateOraclePrice(toMicro(price)).accountsStrict({ admin: admin.publicKey, config: configPda(), market }).rpc({ commitment: "confirmed" });
+  // Every step sets the test price and acts on the position in ONE transaction. The market is
+  // shared, so with separate transactions two visitors replaying at once would trade at each
+  // other's prices; atomically, each run only ever sees its own.
+  const priceIx = (price: number) =>
+    adminProg.methods.updateOraclePrice(toMicro(price)).accountsStrict({ admin: admin.publicKey, config: configPda(), market }).instruction();
 
   if (!(await connection.getAccountInfo(market))) {
     if ((await getUsdcBalance(admin.publicKey, mint)) < 50_000) await mintUsdc(admin, mint, admin.publicKey, 100_000);
@@ -1201,8 +1204,6 @@ export async function runOnChainWickReplay(presetId: ReplayPresetId): Promise<Wi
       maxLeverage: 15, minLpReserveBps: 2_000, maxPositionUsd: 0, maxOpenInterestUsd: 0, maxLpUsd: 0,
       maxPriceAgeSecs: 60, maxConfBps: 100, seedLpUsd: 50_000,
     });
-  } else {
-    await setPrice(preset.entryPrice);
   }
   if ((await getUsdcBalance(trader.publicKey, mint)) < preset.collateralUsdc) await mintUsdc(admin, mint, trader.publicKey, 5_000);
 
@@ -1212,6 +1213,8 @@ export async function runOnChainWickReplay(presetId: ReplayPresetId): Promise<Wi
   const openSig = await traderProg.methods
     .openBandPosition(new BN(posId), toMicro(preset.collateralUsdc), toMicroFloor(maxBaseQty), preset.isLong, toMicro(preset.bandLow), toMicro(preset.bandHigh), new BN(0))
     .accountsStrict({ owner: trader.publicKey, config: configPda(), market, vault, ownerCollateral: traderUsdc, position, systemProgram: SystemProgram.programId, tokenProgram: TOKEN_PROGRAM_ID })
+    .preInstructions([await priceIx(preset.entryPrice)])
+    .signers([admin])
     .rpc({ commitment: "confirmed" });
   const opened = await traderProg.account.bandPosition.fetch(position);
 
@@ -1238,8 +1241,12 @@ export async function runOnChainWickReplay(presetId: ReplayPresetId): Promise<Wi
   let prevFees = 0;
   for (let i = 1; i < preset.path.length; i++) {
     const pt = preset.path[i];
-    await setPrice(pt.price);
-    const sig = await traderProg.methods.rebalanceBand().accountsStrict({ keeper: trader.publicKey, market, position }).rpc({ commitment: "confirmed" });
+    const sig = await traderProg.methods
+      .rebalanceBand()
+      .accountsStrict({ keeper: trader.publicKey, market, position })
+      .preInstructions([await priceIx(pt.price)])
+      .signers([admin])
+      .rpc({ commitment: "confirmed" });
     const p = await traderProg.account.bandPosition.fetch(position);
     const fees = toUi(p.rebalanceFeesPaid);
     const hardRaw = preset.collateralUsdc + maxBaseQty * (preset.isLong ? pt.price - preset.entryPrice : preset.entryPrice - pt.price);
@@ -1264,6 +1271,8 @@ export async function runOnChainWickReplay(presetId: ReplayPresetId): Promise<Wi
   await traderProg.methods
     .closePosition()
     .accountsStrict({ owner: trader.publicKey, market, vault, ownerCollateral: traderUsdc, position, tokenProgram: TOKEN_PROGRAM_ID })
+    .preInstructions([await priceIx(preset.path[preset.path.length - 1].price)])
+    .signers([admin])
     .rpc({ commitment: "confirmed" });
   const closed = await traderProg.account.bandPosition.fetch(position);
   const last = ticks[ticks.length - 1];

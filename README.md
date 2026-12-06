@@ -91,7 +91,7 @@ The program refuses bands where running price continuously through the whole ban
 
 ### On-chain replay
 
-The Replay tab opens a position on an isolated test-oracle market, walks the price along a scripted path, and runs a keeper rebalance at every step. Every step is two real transactions. The standard perp beside it is computed in JavaScript with a 5% maintenance margin; only the Wickless position is on chain.
+The Replay tab opens a position on an isolated test-oracle market, walks the price along a scripted path, and runs a keeper rebalance at every step. Every step is one real transaction that sets the test price and rebalances together, so simultaneous replays cannot affect each other. The standard perp beside it is computed in JavaScript with a 5% maintenance margin; only the Wickless position is on chain.
 
 | Scenario ($200 collateral, 5x, $200 entry) | Wickless payout | Standard perp | Transactions |
 | --- | --- | --- | --- |

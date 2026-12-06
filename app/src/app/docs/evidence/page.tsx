@@ -42,8 +42,9 @@ export default function Page() {
       <H2 id="replay" n="5.1" title="The on-chain replay" />
       <P>
         The <A href="/app?tab=replay">replay tab</A> calls <C>POST /api/replay</C>. The server opens a fresh Wickless position on an
-        isolated test market, <C>WICK-DEMO</C>, then walks a scripted price path: for each step it sets the oracle price in one
-        transaction and rebalances the position in the next, then closes. Every preset puts up $200 of collateral at 5x from a $200
+        isolated test market, <C>WICK-DEMO</C>, then walks a scripted price path: each step is one
+        transaction that sets the oracle price and rebalances the position together, so replays run by different visitors at the
+        same time cannot affect each other. The last transaction closes the position. Every preset puts up $200 of collateral at 5x from a $200
         entry: a full size of 5 SOL.
       </P>
       <P>

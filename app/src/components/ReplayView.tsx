@@ -83,7 +83,7 @@ export function ReplayView({ overview, notify, refresh }: ViewProps) {
           {running ? "Running on chain" : "Run replay"}
         </Button>
         <p className="mt-3 text-[12px] leading-relaxed text-fg-3">
-          Runs on an isolated market. Every step is two real transactions: an oracle update, then a keeper rebalance. The
+          Runs on an isolated market. Every step is one real transaction: an oracle update and a keeper rebalance together. The
           standard perp is computed alongside with 5% maintenance margin.
         </p>
       </Panel>
