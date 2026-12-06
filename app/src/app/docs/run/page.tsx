@@ -57,7 +57,7 @@ npm run dev                      # or APP_PORT=3020 npm run dev`}</Pre>
         minWidth={700}
         rows={[
           ["SOLANA_RPC_URL", "http://127.0.0.1:8899", "Server talks to a local validator, cluster inferred as localnet"],
-          ["NEXT_PUBLIC_SOLANA_RPC", "http://127.0.0.1:8899", "Browser wallet connects to the same local validator"],
+          ["MAINNET_RPC_URL", "unset", "The network switch still offers mainnet, but it shows a not-open-yet screen and reads nothing"],
           ["WICKLESS_CLUSTER", "inferred", "localnet for local URLs, mainnet-beta if the URL says mainnet, otherwise devnet"],
           ["WICKLESS_ADMIN_KEYPAIR", ".wickless-keys/authority.json", "JSON byte array; generated on localnet, ignored on mainnet"],
           ["WICKLESS_DEMO_KEYPAIR", ".wickless-keys/trader.json", "JSON byte array; off localnet there is no demo account unless this or the file exists"],
@@ -155,8 +155,9 @@ npm run admin -- create-markets --only BTC-PERP --cluster devnet --url <RPC URL>
         </li>
       </UL>
       <P>
-        To point the app at devnet, set <C>SOLANA_RPC_URL</C> and <C>NEXT_PUBLIC_SOLANA_RPC</C> to a devnet RPC,{" "}
-        <C>WICKLESS_CLUSTER=devnet</C>, and the two keypair variables.
+        To point the app at devnet, set <C>SOLANA_RPC_URL</C> to a devnet RPC, <C>WICKLESS_CLUSTER=devnet</C>, and the two keypair
+        variables. RPC URLs stay on the server; the browser never needs one. Setting <C>MAINNET_RPC_URL</C> as well lets the
+        header&apos;s network switch read mainnet, behind a warning the visitor has to confirm.
       </P>
       <P>
         <strong>Mainnet</strong>: <C>scripts/deploy-mainnet.sh</C> refuses to run unless <C>CONFIRM_MAINNET=yes</C> is set, a deployer

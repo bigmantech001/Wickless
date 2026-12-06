@@ -10,6 +10,7 @@ import { clusterLabel, explorerUrl } from "../lib/explorer";
 import type { PerpMarketView, WicklessOverview } from "../lib/types";
 import type { Toast, ViewProps } from "./app-types";
 import { LiquidityView } from "./LiquidityView";
+import { MainnetWarning, NetworkSwitch, useNetworkChoice } from "./NetworkSwitch";
 import { ReplayView } from "./ReplayView";
 import { SigningOverlay } from "./SigningOverlay";
 import { TradeView } from "./TradeView";
@@ -55,6 +56,8 @@ export function WicklessApp() {
   const symbolParam = searchParams.get("market") ?? searchParams.get("symbol");
   const { wallet, send, connect } = useWicklessActions();
   const [riskAcked, acknowledgeRisk] = useRiskAcknowledged();
+  const [network, setNetwork] = useNetworkChoice();
+  const [mainnetWarning, setMainnetWarning] = useState(false);
 
   const [overview, setOverview] = useState<WicklessOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -77,7 +80,19 @@ export function WicklessApp() {
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
-  }, [wallet]);
+    // `network` travels in a cookie; it is a dependency so a switch refetches at once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wallet, network]);
+
+  const switchNetwork = (next: typeof network) => {
+    setMainnetWarning(false);
+    if (next === network) return;
+    requestSeq.current++; // drop any answer still in flight from the old network
+    setOverview(null);
+    setLoading(true);
+    setNetwork(next);
+  };
+  const pickNetwork = (next: typeof network) => (next === "mainnet" ? setMainnetWarning(true) : switchNetwork(next));
 
   useEffect(() => {
     const first = setTimeout(fetchOverview, 0);
@@ -202,14 +217,19 @@ export function WicklessApp() {
           <div className="ml-auto flex shrink-0 items-center gap-2.5">
             {overview && (
               <div className="hidden h-9 items-stretch border border-line-strong bg-surface font-mono text-[11.5px] md:flex">
-                <span
-                  className="flex items-center gap-2 px-3"
-                  title={overview.online ? `${overview.rpcUrl} · slot ${overview.slot}` : overview.error}
-                >
-                  <span className={cx("led", overview.online ? (isMainnet ? "led-on" : "led-band") : "led-off")} />
-                  <span className="uppercase tracking-[0.08em] text-fg-2">{clusterLabel(overview.cluster)}</span>
-                  {overview.online && <span className="hidden text-fg-3 lg:inline">#{overview.slot.toLocaleString("en-US")}</span>}
-                </span>
+                {overview.mainnetSwitch ? (
+                  <NetworkSwitch defaultCluster={overview.defaultCluster} choice={network} online={overview.online} onPick={pickNetwork} />
+                ) : (
+                  <span className="flex items-center gap-2 px-3" title={overview.online ? `${overview.rpcUrl} · slot ${overview.slot}` : overview.error}>
+                    <span className={cx("led", overview.online ? (isMainnet ? "led-on" : "led-band") : "led-off")} />
+                    <span className="uppercase tracking-[0.08em] text-fg-2">{clusterLabel(overview.cluster)}</span>
+                  </span>
+                )}
+                {overview.online && overview.slot > 0 && (
+                  <span className="hidden items-center border-l border-line-strong px-3 text-fg-3 lg:flex" title={overview.rpcUrl}>
+                    #{overview.slot.toLocaleString("en-US")}
+                  </span>
+                )}
                 {overview.walletMode !== "none" && (
                   <span className="flex items-center gap-2.5 border-l border-line-strong px-3">
                     <span className="text-[10px] uppercase tracking-[0.12em] text-fg-3">{overview.walletMode === "demo" ? "Demo acct" : "Wallet"}</span>
@@ -237,10 +257,14 @@ export function WicklessApp() {
         {/* Phones: the status strip above is hidden, so cluster, balance and the faucet get their own row. */}
         {overview && (
           <div className="flex h-10 items-stretch border-t border-line font-mono text-[11.5px] md:hidden">
-            <span className="flex items-center gap-2 px-3">
-              <span className={cx("led", overview.online ? (isMainnet ? "led-on" : "led-band") : "led-off")} />
-              <span className="uppercase tracking-[0.08em] text-fg-2">{clusterLabel(overview.cluster)}</span>
-            </span>
+            {overview.mainnetSwitch ? (
+              <NetworkSwitch defaultCluster={overview.defaultCluster} choice={network} online={overview.online} onPick={pickNetwork} />
+            ) : (
+              <span className="flex items-center gap-2 px-3">
+                <span className={cx("led", overview.online ? (isMainnet ? "led-on" : "led-band") : "led-off")} />
+                <span className="uppercase tracking-[0.08em] text-fg-2">{clusterLabel(overview.cluster)}</span>
+              </span>
+            )}
             {overview.walletMode !== "none" && (
               <span className="flex min-w-0 items-center gap-2 border-l border-line px-3">
                 <span className="text-[10px] uppercase tracking-[0.12em] text-fg-3">{overview.walletMode === "demo" ? "Demo" : "Wallet"}</span>
@@ -276,7 +300,13 @@ export function WicklessApp() {
             The protocol is paused: new positions and deposits are disabled. Closing positions and withdrawing stay open.
           </Notice>
         )}
-        {isMainnet && !riskAcked && (
+        {isMainnet && overview.mainnetSwitch && (
+          <Notice tone="error" action={<Button size="sm" onClick={() => switchNetwork("default")}>Back to {clusterLabel(overview.defaultCluster)}</Button>}>
+            <b className="font-semibold">You are on mainnet.</b> Funds here are real and the program is unaudited. Only use money you can afford to
+            lose.
+          </Notice>
+        )}
+        {isMainnet && !overview.mainnetSwitch && !riskAcked && (
           <Notice tone="warn" action={<Button size="sm" variant="primary" onClick={acknowledgeRisk}>I understand</Button>}>
             Wickless is unaudited software in a guarded launch with capped markets. Positions can lose most of their
             collateral if price moves through the band, and LP capital takes the other side of every trade. Only use
@@ -301,7 +331,9 @@ export function WicklessApp() {
           <div className="flex h-64 items-center justify-center gap-2 text-[13px] text-fg-3">
             <Spinner /> Loading markets
           </div>
-        ) : !overview ? null : markets.length === 0 && activeTab !== "replay" ? (
+        ) : !overview ? null : isMainnet && overview.mainnetSwitch && overview.online && markets.length === 0 ? (
+          <MainnetNotOpen backLabel={clusterLabel(overview.defaultCluster)} onBack={() => switchNetwork("default")} />
+        ) : markets.length === 0 && activeTab !== "replay" ? (
           <div data-label="markets" className="frame px-6 py-16 text-center">
             <p className="text-[14px] text-fg">No markets on {clusterLabel(overview.cluster)} yet</p>
             <p className="mt-1 text-[13px] text-fg-3">
@@ -340,8 +372,42 @@ export function WicklessApp() {
         </div>
       </footer>
 
+      {mainnetWarning && overview && (
+        <MainnetWarning
+          stayLabel={`Stay on ${clusterLabel(overview.defaultCluster).toLowerCase()}`}
+          onStay={() => setMainnetWarning(false)}
+          onConfirm={() => {
+            acknowledgeRisk();
+            switchNetwork("mainnet");
+          }}
+        />
+      )}
       <SigningOverlay />
       <Toasts toasts={toasts} overview={overview} onDismiss={(id) => setToasts((p) => p.filter((t) => t.id !== id))} />
+    </div>
+  );
+}
+
+/** Mainnet is selectable before the program is deployed there; this is what it shows until then. */
+function MainnetNotOpen({ backLabel, onBack }: { backLabel: string; onBack: () => void }) {
+  return (
+    <div data-label="mainnet" className="frame mx-auto max-w-[720px] px-6 py-12 sm:px-10 sm:py-16">
+      <div className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.14em] text-down">Mainnet beta · not open yet</div>
+      <h2 className="mt-3 text-[clamp(26px,4vw,38px)] font-extrabold leading-[1.05] tracking-[-0.03em] text-fg">
+        Nothing to trade here yet.
+      </h2>
+      <p className="mt-4 max-w-[58ch] text-[14.5px] leading-relaxed text-fg-2">
+        The Wickless program is not deployed on mainnet yet. We plan to open it as a capped beta: small position limits, real USDC, a pause
+        switch, and your own wallet signing every transaction. When it opens, the markets appear on this screen.
+      </p>
+      <p className="mt-3 max-w-[58ch] text-[14.5px] leading-relaxed text-fg-2">
+        Everything works today on {backLabel.toLowerCase()} with free test USDC: open a band, add liquidity, and replay a wick on chain.
+      </p>
+      <div className="mt-7">
+        <Button variant="primary" size="lg" onClick={onBack}>
+          Back to {backLabel.toLowerCase()}
+        </Button>
+      </div>
     </div>
   );
 }

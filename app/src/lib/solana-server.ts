@@ -36,6 +36,7 @@ import {
   validateBandPreview,
 } from "./band-math";
 import { RequestError, reasonFromLogs } from "./errors";
+import { DEFAULT_NETWORK, MAINNET_NETWORK, net, publicRpcUrl, redactKeys, runOnNetwork } from "./network";
 import { MARKET_SPECS, REPLAY_MARKET, type Cluster, type MarketSpec } from "./market-specs";
 import type {
   BandPositionView,
@@ -53,19 +54,9 @@ import type {
 // Configuration
 // ---------------------------------------------------------------------------
 
-const RPC_URL = process.env.SOLANA_RPC_URL || "http://127.0.0.1:8899";
-const IS_LOCAL_RPC = /\/\/(127\.0\.0\.1|localhost|0\.0\.0\.0)(:|\/|$)/.test(RPC_URL);
-
-function detectCluster(): Cluster {
-  const explicit = process.env.WICKLESS_CLUSTER;
-  if (explicit === "localnet" || explicit === "devnet" || explicit === "mainnet-beta") return explicit;
-  if (IS_LOCAL_RPC) return "localnet";
-  return /mainnet/i.test(RPC_URL) ? "mainnet-beta" : "devnet";
-}
-
-export const CLUSTER: Cluster = detectCluster();
-const IS_MAINNET = CLUSTER === "mainnet-beta";
-if (IS_MAINNET && IS_LOCAL_RPC) throw new Error("WICKLESS_CLUSTER=mainnet-beta with a local RPC URL");
+/** Cluster of the current request. */
+export const currentCluster = (): Cluster => net().cluster;
+const isMainnet = () => net().cluster === "mainnet-beta";
 
 const ROOT_DIR = fs.existsSync(path.join(process.cwd(), "Anchor.toml"))
   ? process.cwd()
@@ -77,13 +68,13 @@ const TRADER_PATH = path.join(KEYS_DIR, "trader.json");
 const MICRO = 1_000_000;
 /** Default slippage tolerance for trades and LP actions. */
 const DEFAULT_SLIPPAGE_BPS = 50;
-const PRIORITY_FEE_MICROLAMPORTS = Number(process.env.WICKLESS_PRIORITY_FEE_MICROLAMPORTS ?? (IS_MAINNET ? 20_000 : 0));
+const priorityFeeMicroLamports = () => Number(process.env.WICKLESS_PRIORITY_FEE_MICROLAMPORTS ?? (isMainnet() ? 20_000 : 0));
 /** BandPosition layout: discriminator(8) + position_id(8) + owner(32) + market(32). */
 const POSITION_OWNER_OFFSET = 16;
 const POSITION_MARKET_OFFSET = 48;
 
 export const WICKLESS_PROGRAM_ID = new PublicKey(wicklessIdl.address);
-const LISTED: MarketSpec[] = MARKET_SPECS[CLUSTER];
+const listedSpecs = (): MarketSpec[] => MARKET_SPECS[net().cluster];
 
 type WicklessProgram = Program<Wickless>;
 type MarketAccount = IdlAccounts<Wickless>["perpMarket"];
@@ -104,21 +95,22 @@ function readKeypairFile(filePath: string): Keypair {
  * demos) or from .wickless-keys/ (localnet; created on first use).
  */
 function loadServerKey(envName: string, filePath: string): Keypair | null {
-  if (IS_MAINNET) return null;
   const fromEnv = process.env[envName];
   if (fromEnv) return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fromEnv) as number[]));
   if (fs.existsSync(filePath)) return readKeypairFile(filePath);
-  if (CLUSTER !== "localnet") return null;
+  if (net().cluster !== "localnet") return null;
   fs.mkdirSync(KEYS_DIR, { recursive: true });
   const kp = Keypair.generate();
   fs.writeFileSync(filePath, JSON.stringify(Array.from(kp.secretKey)), { mode: 0o600 });
   return kp;
 }
 
+const NO_KEYS = { admin: null, trader: null } as const;
 let cachedKeys: { admin: Keypair | null; trader: Keypair | null } | null = null;
 
 /** `admin`: protocol admin, manual-oracle setter and test USDC mint authority. `trader`: demo account and keeper. */
-function serverKeys() {
+function serverKeys(): { admin: Keypair | null; trader: Keypair | null } {
+  if (isMainnet()) return NO_KEYS;
   cachedKeys ??= {
     admin: loadServerKey("WICKLESS_ADMIN_KEYPAIR", ADMIN_PATH),
     trader: loadServerKey("WICKLESS_DEMO_KEYPAIR", TRADER_PATH),
@@ -138,10 +130,12 @@ function requireTrader(): Keypair {
   return trader;
 }
 
-let cachedConnection: Connection | null = null;
+const connections = new Map<string, Connection>();
 export function getConnection() {
-  cachedConnection ??= new Connection(RPC_URL, "confirmed");
-  return cachedConnection;
+  const { rpcUrl } = net();
+  let connection = connections.get(rpcUrl);
+  if (!connection) connections.set(rpcUrl, (connection = new Connection(rpcUrl, "confirmed")));
+  return connection;
 }
 
 const readOnlyWallet = new anchor.Wallet(Keypair.generate());
@@ -217,8 +211,8 @@ async function ensureSol(pubkey: PublicKey, minSol: number, topUpSol: number): P
     await connection.confirmTransaction({ signature, ...latest }, "confirmed");
     return topUpSol;
   } catch (err) {
-    if (IS_LOCAL_RPC) throw err;
-    console.warn(`Airdrop to ${pubkey.toBase58()} failed on ${RPC_URL}:`, err);
+    if (net().isLocal) throw err;
+    console.warn(`Airdrop to ${pubkey.toBase58()} failed on ${publicRpcUrl()}:`, err);
     return 0;
   }
 }
@@ -275,7 +269,7 @@ let seedPromise: Promise<void> | null = null;
 
 /** Localnet only: idempotently creates the config, test USDC, listed markets and a starter position. */
 export function ensureSeeded(): Promise<void> {
-  if (CLUSTER !== "localnet") return Promise.resolve();
+  if (net().cluster !== "localnet") return Promise.resolve();
   seedPromise ??= seed().finally(() => {
     seedPromise = null;
   });
@@ -286,7 +280,7 @@ async function seed() {
   const connection = getConnection();
   const admin = requireAdmin();
   const trader = requireTrader();
-  const markets = LISTED.map((m) => marketPda(m.symbol));
+  const markets = listedSpecs().map((m) => marketPda(m.symbol));
   const starter = positionPda(markets[0], trader.publicKey, 1);
   const infos = await connection.getMultipleAccountsInfo([configPda(), ...markets, starter]);
   if (infos.every(Boolean)) return;
@@ -327,17 +321,17 @@ async function seed() {
   }
   const mint = config.collateralMint;
   const adminUsdc = await getUsdcBalance(admin.publicKey, mint);
-  const needed = LISTED.reduce((s, m) => s + m.seedLpUsd, 0) + 100_000;
+  const needed = listedSpecs().reduce((s, m) => s + m.seedLpUsd, 0) + 100_000;
   if (adminUsdc < needed) await mintUsdc(admin, mint, admin.publicKey, needed - adminUsdc + 1_000_000);
   if ((await getUsdcBalance(trader.publicKey, mint)) < 1_000) await mintUsdc(admin, mint, trader.publicKey, 25_000);
 
-  for (const [i, spec] of LISTED.entries()) {
+  for (const [i, spec] of listedSpecs().entries()) {
     if (!infos[i + 1]) await createManualMarket(admin, mint, spec);
   }
 
   // One starter SOL-PERP long so the demo terminal has something to inspect.
   if (!infos[infos.length - 1]) {
-    const spec = LISTED[0];
+    const spec = listedSpecs()[0];
     const price = spec.initialPrice ?? 1;
     const band = computeSmartBand(price, true, 5);
     await getProgram(trader)
@@ -547,8 +541,8 @@ const NO_FEATURES: Features = { demoTrading: false, faucet: false, oracleControl
 async function loadMarkets(program: WicklessProgram) {
   const raw = await program.account.perpMarket.all();
   const listed = raw
-    .filter((r) => LISTED.some((s) => s.symbol === r.account.symbol))
-    .sort((a, b) => LISTED.findIndex((s) => s.symbol === a.account.symbol) - LISTED.findIndex((s) => s.symbol === b.account.symbol));
+    .filter((r) => listedSpecs().some((s) => s.symbol === r.account.symbol))
+    .sort((a, b) => listedSpecs().findIndex((s) => s.symbol === a.account.symbol) - listedSpecs().findIndex((s) => s.symbol === b.account.symbol));
   const config = await program.account.protocolConfig.fetchNullable(configPda());
   // Fetch only accounts that exist: vaults, Pyth oracles, and the collateral mint.
   const keys: (PublicKey | null)[] = [
@@ -570,13 +564,23 @@ export async function getOverview(wallet?: PublicKey): Promise<WicklessOverview>
   const { trader } = serverKeys();
   const connection = getConnection();
   const base = {
-    cluster: CLUSTER,
-    rpcUrl: RPC_URL,
+    cluster: net().cluster,
+    defaultCluster: DEFAULT_NETWORK.cluster,
+    mainnetSwitch: MAINNET_NETWORK !== null,
+    rpcUrl: publicRpcUrl(),
     programId: WICKLESS_PROGRAM_ID.toBase58(),
     walletMode: mode,
     walletAddress: owner?.toBase58() ?? null,
     demoTraderAddress: trader?.publicKey.toBase58() ?? null,
   };
+
+  // A mainnet network without an RPC is selectable but reads as "nothing deployed yet".
+  if (!net().configured) {
+    return {
+      ...base, online: true, slot: 0, protocol: null, features: NO_FEATURES, usdcMint: null,
+      walletUsdc: 0, walletSol: 0, markets: [], positions: [], lpPositions: [],
+    };
+  }
 
   try {
     const slot = await connection.getSlot("confirmed");
@@ -647,11 +651,11 @@ export async function getOverview(wallet?: PublicKey): Promise<WicklessOverview>
       lpPositions,
     };
   } catch (err) {
-    console.error("Wickless overview error:", err);
+    if (!(err instanceof RequestError)) console.error("Wickless overview error:", redactKeys(String(err)));
     return {
       ...base,
       online: false,
-      error: err instanceof Error ? err.message.split("\n")[0] : String(err),
+      error: redactKeys(err instanceof Error ? err.message.split("\n")[0] : String(err)),
       slot: 0,
       protocol: null,
       features: NO_FEATURES,
@@ -716,8 +720,8 @@ async function execute(instructions: TransactionInstruction[], owner: PublicKey,
   const latest = await getConnection().getLatestBlockhash("confirmed");
   const units = await simulate(new Transaction({ feePayer: owner, ...latest }).add(...instructions));
   const budget = [ComputeBudgetProgram.setComputeUnitLimit({ units: Math.ceil(units * 1.2) + 5_000 })];
-  if (PRIORITY_FEE_MICROLAMPORTS > 0) {
-    budget.push(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_FEE_MICROLAMPORTS }));
+  if (priorityFeeMicroLamports() > 0) {
+    budget.push(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: priorityFeeMicroLamports() }));
   }
   const tx = new Transaction({ feePayer: owner, ...latest }).add(...budget, ...instructions);
 
@@ -755,12 +759,12 @@ export async function submitSignedTransaction(base64: string) {
 }
 
 async function fetchPricedMarket(program: WicklessProgram, symbol: string): Promise<PricedMarket> {
-  if (!LISTED.some((s) => s.symbol === symbol) && symbol !== REPLAY_MARKET) {
+  if (!listedSpecs().some((s) => s.symbol === symbol) && symbol !== REPLAY_MARKET) {
     throw new RequestError(`Unknown market ${symbol}`, 404);
   }
   const key = marketPda(symbol);
   const account = await program.account.perpMarket.fetchNullable(key);
-  if (!account) throw new RequestError(`Market ${symbol} does not exist on ${CLUSTER}`, 404);
+  if (!account) throw new RequestError(`Market ${symbol} does not exist on ${net().cluster}`, 404);
   const oracleInfo = isPyth(account) ? await getConnection().getAccountInfo(account.oracle) : null;
   const pm = priceMarket(key, account, oracleInfo);
   if (isPyth(account) && nowSecs() - pm.priceUpdatedAt > account.maxPriceAgeSecs) {
@@ -945,7 +949,17 @@ export interface PositionCard {
 }
 
 /** Everything a share card shows, read from the position account (closed positions stay on chain). */
-export async function getPositionCard(address: string): Promise<PositionCard | null> {
+/**
+ * Looks a shared position up on the default network, then on mainnet, so a `/t/<address>` link
+ * works for someone who never chose a network.
+ */
+export async function findPositionCard(address: string): Promise<PositionCard | null> {
+  const onDefault = await runOnNetwork("default", () => getPositionCard(address));
+  if (onDefault || !MAINNET_NETWORK?.configured) return onDefault;
+  return runOnNetwork("mainnet", () => getPositionCard(address).catch(() => null));
+}
+
+async function getPositionCard(address: string): Promise<PositionCard | null> {
   let key: PublicKey;
   try {
     key = new PublicKey(address);
@@ -960,7 +974,7 @@ export async function getPositionCard(address: string): Promise<PositionCard | n
   if (i < 0) return null;
   const position = buildPositionView(key, account, buildMarketView(priced[i], vaultInfos[i]));
   const leverage = position.collateralDeposited > 0 ? (position.maxBaseQty * position.entryPrice) / position.collateralDeposited : 0;
-  return { position, leverage, cluster: CLUSTER, rpcUrl: RPC_URL };
+  return { position, leverage, cluster: net().cluster, rpcUrl: publicRpcUrl() };
 }
 
 // ---------------------------------------------------------------------------

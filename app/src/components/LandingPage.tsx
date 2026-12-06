@@ -296,7 +296,7 @@ export function LandingPage() {
         <div data-reveal-one data-label="known_limitations.md" className="frame">
           <ul className="divide-y divide-line">
             {[
-              ["Not audited", "The program has guarded-launch controls but no security audit. Don't put real funds in it before one."],
+              ["Not audited", "The program has guarded-launch controls but no security audit. Anything deposited on mainnet is at risk until there is one."],
               ["No funding rate", "Lopsided open interest is bounded by caps and the reserve, but only priced by taker fees."],
               ["Keeper dependence", "A position de-levers only when a keeper rebalances it. If keepers stall or price gaps, the loss can exceed the band's worst case, up to the whole collateral. Equity never goes below zero."],
               ["Discrete steps", "The 92% check assumes a continuous move. In the on-chain replay a −26% crash in five steps loses 81.5% of collateral, against ~70% continuous."],
@@ -312,8 +312,73 @@ export function LandingPage() {
         </div>
       </Section>
 
-      {/* --------------------------------------------------------------- 09 FAQ */}
-      <Section n="10" tag="faq" id="faq" title="Questions">
+      {/* ---------------------------------------------------------- 10 NETWORKS */}
+      <Section n="10" tag="networks" id="networks" title="Start on devnet. Treat mainnet as real."
+        intro="The app has a network switch. Devnet is the default and it is where to try everything. Mainnet is where we plan to take Wickless next, and it comes with a warning you should read before you ever flip the switch.">
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div data-reveal-one data-label="devnet · default" className="frame frame-signal flex flex-col p-6 sm:p-8">
+            <div className="flex items-center gap-2.5 font-mono text-[11.5px] font-semibold uppercase tracking-[0.14em] text-band">
+              <span className="led led-band" /> Devnet · start here
+            </div>
+            <h3 className="mt-4 text-[26px] font-extrabold leading-[1.08] tracking-[-0.025em] text-fg sm:text-[30px]">Free to try. Nothing to lose.</h3>
+            <ul className="mt-5 space-y-3 text-[14.5px] leading-relaxed text-fg-2">
+              {[
+                ["No wallet needed", "A funded demo account opens real on-chain positions for you in one click."],
+                ["Test USDC", "The faucet mints it for free. It has no value, so a bad trade costs nothing."],
+                ["The whole product", "Live Pyth prices on SOL and BTC, liquidity pools, and the wick replay on chain."],
+              ].map(([k, v]) => (
+                <li key={k} className="flex gap-3">
+                  <span aria-hidden className="mt-[8px] h-2 w-2 shrink-0 bg-band shadow-[0_0_8px_var(--color-band)]" />
+                  <span>
+                    <b className="font-semibold text-fg">{k}.</b> {v}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-auto flex flex-wrap gap-3 pt-8">
+              <ButtonLink href="/#try" variant="primary" size="lg">
+                Open a band on devnet
+              </ButtonLink>
+              <ButtonLink href="/app" size="lg">
+                Launch app
+              </ButtonLink>
+            </div>
+          </div>
+
+          <div data-reveal-one data-label="mainnet · real funds" className="frame flex flex-col !border-down/50 bg-[linear-gradient(180deg,rgba(255,90,95,0.07),transparent_45%)] p-6 sm:p-8">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-[11.5px] font-semibold uppercase tracking-[0.14em] text-down">
+              <span className="flex items-center gap-2.5">
+                <span aria-hidden className="h-2 w-2 bg-down shadow-[0_0_8px_var(--color-down)]" /> Mainnet · real funds
+              </span>
+              <span className="border border-down/50 px-2 py-0.5 text-[10px] tracking-[0.12em]">Beta not open yet</span>
+            </div>
+            <h3 className="mt-4 text-[26px] font-extrabold leading-[1.08] tracking-[-0.025em] text-fg sm:text-[30px]">Real money. Read this first.</h3>
+            <p className="mt-4 text-[14.5px] leading-relaxed text-fg-2">
+              We plan to take Wickless to mainnet as a capped beta: small position limits, real USDC and a pause switch. When that opens, the
+              same warning appears in the app every time you switch networks.
+            </p>
+            <ul className="mt-5 space-y-3 text-[14.5px] leading-relaxed text-fg-2">
+              {[
+                ["You can lose everything you deposit", "Losses on mainnet are permanent. Nobody can reverse a transaction."],
+                ["The program is unaudited", "It has tests and guarded-launch limits, but no security audit. A bug could lose funds."],
+                ["A band is not a guarantee", "It shrinks a position through a wick. A move through the whole band takes most of the collateral."],
+                ["No demo account", "Your own wallet signs and pays for every transaction."],
+              ].map(([k, v]) => (
+                <li key={k} className="flex gap-3">
+                  <span aria-hidden className="mt-[8px] h-2 w-2 shrink-0 bg-down shadow-[0_0_8px_var(--color-down)]" />
+                  <span>
+                    <b className="font-semibold text-fg">{k}.</b> {v}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-auto pt-8 font-mono text-[12px] uppercase tracking-[0.1em] text-fg-3">If you are here to see how it works, stay on devnet.</p>
+          </div>
+        </div>
+      </Section>
+
+      {/* --------------------------------------------------------------- 11 FAQ */}
+      <Section n="11" tag="faq" id="faq" title="Questions">
         <Faq />
       </Section>
 
@@ -623,7 +688,7 @@ const FAQS: [string, string][] = [
   ["Who runs the keepers?", "Anyone. rebalance_band is permissionless and the repository ships a keeper bot that syncs the latest Pyth price, rebalances in batches of six and settles empty positions. A production deployment should run at least two on separate machines and RPCs."],
   ["Why not just use a stop-loss?", "A stop-loss exits all at once at the first touch, so a wick still takes you out. A band exits gradually and re-enters on the way back, without any order sitting on a book."],
   ["What do the rebalance fees cost?", "0.15% of the size changed on SOL (0.10% on BTC on devnet), paid to LPs. In the flash-wick simulation at the top of this page, the trip deep into the band and back costs about $4 in rebalance fees on $1,000 of notional."],
-  ["Is it live on mainnet?", "No. It is live on Solana devnet: SOL-PERP and BTC-PERP on live Pyth prices, with test USDC from a faucet. The code has caps for a guarded mainnet launch, but it has not been audited, and mainnet should wait for an audit."],
+  ["Is it live on mainnet?", "No. It is live on Solana devnet: SOL-PERP and BTC-PERP on live Pyth prices, with test USDC from a faucet. We plan to take it to mainnet as a capped beta with small limits. The program has not been audited, so the app warns you before you switch to mainnet, and devnet stays the default."],
 ];
 
 function Faq() {

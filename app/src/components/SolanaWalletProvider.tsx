@@ -17,10 +17,9 @@ export function SolanaWalletProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const endpoint = useMemo(
-    () => process.env.NEXT_PUBLIC_SOLANA_RPC || "http://127.0.0.1:8899",
-    []
-  );
+  // Wallets only sign here: the server builds, simulates and relays every transaction, so the
+  // browser needs no RPC of its own (and no provider key ships to it).
+  const endpoint = "https://api.devnet.solana.com";
   const wallets = useMemo(
     () => [new PhantomWalletAdapter(), new SolflareWalletAdapter()],
     []

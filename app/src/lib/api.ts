@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { PublicKey } from "@solana/web3.js";
 import { RequestError, describeError } from "./errors";
+import { net, networkFromCookies, publicRpcUrl, redactKeys, runOnNetwork } from "./network";
 
 export type JsonBody = Record<string, unknown>;
 
@@ -71,16 +72,18 @@ export function parseBoolean(value: unknown, name: string): boolean {
   return value;
 }
 
-/** Runs a route body, returning `{ ok: true, ...result }` or `{ ok: false, error }` with a fitting status. */
+/**
+ * Runs a route body on the visitor's chosen network (their cookie), returning `{ ok: true, ...result }`
+ * or `{ ok: false, error }` with a fitting status.
+ */
 export async function respond(run: () => Promise<object>) {
-  try {
-    return NextResponse.json({ ok: true, ...(await run()) });
-  } catch (err) {
-    const status = err instanceof RequestError ? err.status : 500;
-    if (status >= 500) console.error("Wickless API error:", err);
-    return NextResponse.json(
-      { ok: false, error: describeError(err, process.env.SOLANA_RPC_URL) },
-      { status }
-    );
-  }
+  return runOnNetwork(await networkFromCookies(), async () => {
+    try {
+      return NextResponse.json({ ok: true, ...(await run()) });
+    } catch (err) {
+      const status = err instanceof RequestError ? err.status : 500;
+      if (status >= 500) console.error(`Wickless API error (${net().cluster}):`, redactKeys(String(err)));
+      return NextResponse.json({ ok: false, error: redactKeys(describeError(err, publicRpcUrl())) }, { status });
+    }
+  });
 }

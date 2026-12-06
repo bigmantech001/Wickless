@@ -4,7 +4,7 @@ import { Footer, TopNav } from "../../../components/LandingPage";
 import { ButtonLink } from "../../../components/ui";
 import { formatPrice, formatSignedUsd, formatUsd } from "../../../lib/band-math";
 import { clusterLabel, explorerUrl } from "../../../lib/explorer";
-import { getPositionCard } from "../../../lib/solana-server";
+import { findPositionCard } from "../../../lib/solana-server";
 import { cardFacts } from "../../../lib/trade-card";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,7 @@ type Props = { params: Promise<{ address: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { address } = await params;
-  const card = await getPositionCard(address);
+  const card = await findPositionCard(address);
   if (!card) return { title: "Position not found · Wickless" };
   const f = cardFacts(card);
   const title = `${formatSignedUsd(f.pnl)} (${f.roiText}) on ${f.p.symbol} ${f.side.toLowerCase()} ${f.lev} · Wickless`;
@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function TradePage({ params }: Props) {
   const { address } = await params;
-  const card = await getPositionCard(address);
+  const card = await findPositionCard(address);
   if (!card) notFound();
   const f = cardFacts(card);
   const { p } = f;

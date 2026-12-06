@@ -129,6 +129,10 @@ export interface WicklessOverview {
   online: boolean;
   error?: string;
   cluster: Cluster;
+  /** The deployment's default network, and whether the visitor can switch to mainnet from it. */
+  defaultCluster: Cluster;
+  mainnetSwitch: boolean;
+  /** Display-safe RPC URL: provider keys removed. */
   rpcUrl: string;
   slot: number;
   programId: string;

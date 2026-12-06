@@ -242,7 +242,7 @@ Point the app at the live devnet program with your own RPC URL:
 
 ```bash
 cd app
-SOLANA_RPC_URL=<devnet RPC URL> NEXT_PUBLIC_SOLANA_RPC=<devnet RPC URL> WICKLESS_CLUSTER=devnet npm run dev
+SOLANA_RPC_URL=<devnet RPC URL> WICKLESS_CLUSTER=devnet npm run dev
 ```
 
 With no keypair variables set, the app is wallet-only: connect a devnet wallet that holds test USDC. The demo account, faucet, quick trade and replay need the deployment's admin and demo keys (`WICKLESS_ADMIN_KEYPAIR`, `WICKLESS_DEMO_KEYPAIR`), which are not in this repository.
@@ -259,7 +259,7 @@ With no keypair variables set, the app is wallet-only: connect a devnet wallet t
 | Wick replay | yes | with a manual-oracle build and the server keys | no |
 | Market setup | automatic on first load | `npm run admin` | `npm run admin` |
 
-The cluster is inferred from `SOLANA_RPC_URL`, or set with `WICKLESS_CLUSTER`. On mainnet the app also shows a risk notice that must be acknowledged before trading, and adds a priority fee.
+The default cluster is inferred from `SOLANA_RPC_URL`, or set with `WICKLESS_CLUSTER`. Visitors can switch the app to mainnet behind a warning (see [Network switch](#network-switch)); on mainnet the app adds a priority fee.
 
 ## Configuration
 
@@ -268,7 +268,7 @@ Environment variables for the app (`app/.env.local`; see [`app/.env.example`](ap
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `SOLANA_RPC_URL` | `http://127.0.0.1:8899` | RPC used by the API routes |
-| `NEXT_PUBLIC_SOLANA_RPC` | same | RPC used in the browser by the wallet adapter |
+| `MAINNET_RPC_URL` | unset | RPC for the mainnet side of the network switch. Unset, mainnet is still selectable but shows "not open yet" |
 | `WICKLESS_CLUSTER` | inferred from the RPC URL | `localnet`, `devnet` or `mainnet-beta` |
 | `WICKLESS_ADMIN_KEYPAIR` | `.wickless-keys/authority.json` on localnet | JSON byte array. Protocol admin, test-oracle setter and test-USDC mint authority. Ignored on mainnet |
 | `WICKLESS_DEMO_KEYPAIR` | `.wickless-keys/trader.json` on localnet | JSON byte array. The shared demo account. Ignored on mainnet |
@@ -277,7 +277,17 @@ Environment variables for the app (`app/.env.local`; see [`app/.env.example`](ap
 
 For the scripts: `HERMES_API_KEY` or `HERMES_URL` (the public Hermes endpoint returns 401 without a key), `ANCHOR_PROVIDER_URL`, `ANCHOR_WALLET`.
 
-> **Note on RPC keys.** `NEXT_PUBLIC_SOLANA_RPC` is shipped to the browser and `/api/overview` returns the server's RPC URL. If your RPC URL embeds an API key, restrict that key to your domain or use a separate key for the hosted site.
+> **Note on RPC keys.** RPC URLs stay on the server. The browser never talks to an RPC (wallets only sign; the server builds, simulates and relays), and `/api/overview` and error messages return the RPC origin with any key removed.
+
+### Network switch
+
+A deployment has a default network (`SOLANA_RPC_URL`) and, unless that default is already mainnet, a second mainnet network the visitor can switch to from the app header.
+
+- The choice lives in a session cookie, `wickless-net`, so every new browser session starts on the default network. `?net=default` or `?net=mainnet` on `/api/overview` overrides it.
+- Switching to mainnet opens a warning that must be ticked and confirmed. Closing it any other way keeps the visitor where they are. On mainnet a red banner stays on screen.
+- On mainnet the server loads no keys: there is no demo account, faucet, quick trade or replay, and every transaction is signed by the visitor's wallet.
+- Until the program and markets exist on mainnet, the mainnet side shows a "not open yet" screen. The landing page, quick trade and Blink always use the default network.
+- Shared `/t/<position>` links and cards look the position up on the default network first, then on mainnet.
 
 ## HTTP API
 
@@ -374,7 +384,7 @@ Program rent for the roughly 500 KB binary was about 1.3 SOL. `cargo-build-sbf` 
    ```
 5. **Move the upgrade authority** to a multisig (Squads): `solana program set-upgrade-authority <PROGRAM_ID> --new-upgrade-authority <MULTISIG> --url mainnet-beta`. Move protocol admin there too with `set_admin`.
 6. **Start the keepers** with `HERMES_API_KEY` set, and alert on keeper balance and price age.
-7. **Host the app** with `SOLANA_RPC_URL` and `NEXT_PUBLIC_SOLANA_RPC` pointing at a mainnet RPC provider and `WICKLESS_CLUSTER=mainnet-beta`. Set no keypair variables.
+7. **Host the app.** To add mainnet beside an existing devnet deployment, set `MAINNET_RPC_URL`; the network switch then reads mainnet. For a mainnet-only site, point `SOLANA_RPC_URL` at a mainnet RPC provider with `WICKLESS_CLUSTER=mainnet-beta` and set no keypair variables.
 8. **Raise caps gradually** with `update-market` as open interest and keeper reliability are observed.
 
 ## Tests

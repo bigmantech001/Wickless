@@ -13,7 +13,8 @@ export function useLiveOverview(): WicklessOverview | null {
     let cancelled = false;
     async function load() {
       try {
-        const res = await fetch("/api/overview", { cache: "no-store" });
+        // The landing page always shows the default network, whatever the app was last switched to.
+        const res = await fetch("/api/overview?net=default", { cache: "no-store" });
         if (!res.ok) return;
         const next = (await res.json()) as WicklessOverview;
         if (!cancelled) setData(next);

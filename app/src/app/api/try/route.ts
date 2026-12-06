@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { parseBoolean, parsePositive, parseSymbol, readJson, respond } from "../../../lib/api";
 import { RequestError } from "../../../lib/errors";
+import { runOnNetwork } from "../../../lib/network";
 import { TRY_LEVERAGES, tryOpen } from "../../../lib/solana-server";
 
 export const dynamic = "force-dynamic";
@@ -57,5 +58,6 @@ export async function POST(req: NextRequest) {
       { status: 429, headers: { "Retry-After": String(secs) } }
     );
   }
-  return respond(() => tryOpen(input));
+  // The quick trade is a demo-account feature: always the default network, whatever the visitor chose.
+  return respond(() => runOnNetwork("default", () => tryOpen(input)));
 }
