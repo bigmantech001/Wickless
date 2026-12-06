@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const card = await getPositionCard(address);
   if (!card) return { title: "Position not found · Wickless" };
   const f = cardFacts(card);
-  const title = `${formatSignedUsd(f.pnl)} (${f.roiText}) on ${f.p.symbol} ${f.side} ${f.lev} · Wickless`;
+  const title = `${formatSignedUsd(f.pnl)} (${f.roiText}) on ${f.p.symbol} ${f.side.toLowerCase()} ${f.lev} · Wickless`;
   const image = { url: `/api/card/${address}`, width: 1200, height: 630, alt: title };
   return {
     title,

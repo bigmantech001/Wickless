@@ -54,7 +54,7 @@ active size = w(P) x full size`}</Pre>
       </P>
       <UL>
         <li>
-          <strong>Width</strong>: at least 0.5% of the mark price (<C>MIN_BAND_WIDTH_BPS = 50</C>), otherwise <C>BandTooNarrow</C>.
+          <strong>Width</strong>: at least 0.5% of the entry price (<C>MIN_BAND_WIDTH_BPS = 50</C>), otherwise <C>BandTooNarrow</C>.
         </li>
         <li>
           <strong>Leverage</strong>: full notional must not exceed collateral times the market&apos;s maximum leverage.
@@ -106,12 +106,13 @@ total       = $142.25  =  71.1% of $200 collateral   <= 92%   valid`}</Pre>
         head={["Step", "Price", "Exposure", "Standard 5x perp"]}
         minWidth={520}
         rows={PATH.map((p, i) => [
-          i === 0 ? "open" : i === PATH.length - 1 ? "close" : String(i).padStart(2, "0"),
+          i === 0 ? "open" : String(i).padStart(2, "0"),
           `$${p}`,
           `${Math.round(weight(p) * 1000) / 10}%`,
           i < 3 ? "open, full size" : i === 3 ? "liquidated at $170" : "gone",
         ])}
       />
+      <P>The position is closed at $196, after step 07.</P>
       <Figures
         items={[
           { value: "$150.79", label: "Wickless payout of $200 collateral", tone: "band" },
@@ -121,8 +122,8 @@ total       = $142.25  =  71.1% of $200 collateral   <= 92%   valid`}</Pre>
         ]}
       />
       <P>
-        You can run this yourself on the <A href="/app?tab=replay">replay tab</A>. The standard perp beside it is computed in the browser
-        with a 5% maintenance margin; only the Wickless position is on chain.
+        You can run this yourself on the <A href="/app?tab=replay">replay tab</A>. The standard perp beside it is computed by the server
+        in JavaScript with a 5% maintenance margin; only the Wickless position is on chain.
       </P>
 
       <H2 id="glance" n="2.6" title="The app at a glance" />
@@ -130,7 +131,9 @@ total       = $142.25  =  71.1% of $200 collateral   <= 92%   valid`}</Pre>
         head={["Area", "What it holds"]}
         minWidth={480}
         rows={[
-          ["Trade", "Market bar, reference chart, exposure profile, your positions, the order form and, on test markets, the oracle panel"],
+          ["Trade", "Market bar, reference chart, exposure profile, your positions, the order form and, on localnet's test-oracle markets, the oracle panel"],
+          ["Quick trade", "The landing page opens a $100 band position from the demo account in one click, at 3x, 5x or 10x"],
+          ["Share card", "After a close the app offers a PnL card; /t/<address> is its public page, drawn from the position account"],
           ["Liquidity", "Each market's pool: value, share price, reserve, what you can withdraw, and your LP positions"],
           ["Wick replay", "Three scripted price paths run on chain against a fresh position, beside a standard perp"],
           ["Wick Atlas", "SOL's largest crash and squeeze days since 2023, replayed minute by minute"],

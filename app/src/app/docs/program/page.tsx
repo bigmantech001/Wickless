@@ -59,10 +59,14 @@ export default function Page() {
       <H2 id="identity" n="7.1" title="Identity" />
       <Ledger
         rows={[
-          ["Program id", "AR1hu1Kswg8EconWhFgpR6CZzSRUMrb8hWqZ7yiR1tWH"],
+          ["Program id", "AR1hu1Kswg8EconWhFgpR6CZzSRUMrb8hWqZ7yiR1tWH (devnet and localnet)"],
+          ["Deployed", "Solana devnet since 2026-12-06, built with manual-oracle (config.manual_oracle_enabled = true). Not on mainnet"],
+          ["Upgrade authority and admin (devnet)", "9WsviqHUMftkVGQ68qE3YThKdkCFbqew2xmjMaYGaRbe"],
+          ["Collateral (devnet)", "Test USDC, mint 2WmEDaY9Bs3DSdGnGhMeEC9gqvSmK1ckBYhJ7hNJ9PY1; the admin key is its mint authority"],
+          ["Binary format (devnet)", "SBPF v3; devnet no longer loads v0 programs (see Run it yourself)"],
           ["Framework", "Anchor 0.31.1"],
           ["Crate", "wickless 0.1.0, overflow checks on in release"],
-          ["Cargo feature", "manual-oracle: admin-set prices, demo builds only"],
+          ["Cargo feature", "manual-oracle: admin-set prices; in the localnet and devnet builds, never in a mainnet build"],
           ["Collateral", "6-decimal SPL token (USDC on mainnet)"],
           ["Pyth receiver", "rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ"],
         ]}
@@ -74,7 +78,7 @@ export default function Page() {
         rows={[
           ["Config", '"wickless_config"'],
           ["Market", '"wickless_market" + symbol'],
-          ["Vault", '"wickless_vault" + market (token account owned by the market PDA)'],
+          ["Vault", '"wickless_vault" + market (token account whose authority is the market PDA)'],
           ["Position", '"wickless_position" + market + owner + position_id (u64 LE)'],
           ["LP position", '"wickless_lp" + market + provider'],
         ]}
@@ -129,7 +133,7 @@ export default function Page() {
         minWidth={560}
         rows={[
           ["MAX_BAND_RISK_BPS", "9,200", "Worst case through the band at most 92% of collateral"],
-          ["MIN_BAND_WIDTH_BPS", "50", "Band at least 0.5% of the mark"],
+          ["MIN_BAND_WIDTH_BPS", "50", "Band at least 0.5% of the entry price"],
           ["MAX_TAKER_FEE_BPS", "100", "Taker fee at most 1%"],
           ["MAX_REBALANCE_FEE_BPS", "100", "Rebalance fee at most 1%"],
           ["MIN / MAX_LEVERAGE_BPS", "10,000 / 500,000", "Market maximum leverage between 1x and 50x"],
@@ -147,15 +151,16 @@ export default function Page() {
       <H2 id="admin" n="7.6" title="Admin powers, and what pause does" />
       <P>
         The admin can create markets, tune parameters inside the bounds above, pause the protocol or a single market, rotate the admin
-        key, and on demo builds set test prices. No instruction lets the admin move a user&apos;s collateral or the vault&apos;s funds.
+        key, and on manual-oracle builds (localnet and devnet) set test prices. No instruction lets the admin move a user&apos;s collateral or the vault&apos;s funds.
       </P>
       <P>
         Pause blocks only <C>open_band_position</C> and <C>deposit_lp</C>. Closing, rebalancing, settling, withdrawing and{" "}
         <C>sync_price</C> never check it, so users can always leave.
       </P>
       <Note tone="risk" label="upgrade authority">
-        Whoever holds the program&apos;s upgrade authority can replace the program. The README&apos;s mainnet runbook moves it to a
-        Squads multisig after deployment; until then it is a single key.
+        Whoever holds the program&apos;s upgrade authority can replace the program. On devnet that is one key,{" "}
+        <C>9Wsvi…aRbe</C>, which is also the protocol admin and the test-USDC mint authority. The README&apos;s mainnet runbook moves
+        the authority to a Squads multisig after deployment.
       </Note>
     </DocPage>
   );

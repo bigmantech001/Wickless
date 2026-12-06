@@ -45,18 +45,24 @@ export default function Page() {
       <Ledger
         rows={[
           ["Landing page", <A key="l" href="/">/</A>],
+          ["One-click trade (landing)", <A key="t" href="/#try">/#try</A>],
           ["Trading terminal", <A key="a" href="/app">/app</A>],
           ["On-chain wick replay", <A key="r" href="/app?tab=replay">/app?tab=replay</A>],
           ["Liquidity pools", <A key="p" href="/app?tab=liquidity">/app?tab=liquidity</A>],
           ["Pick a market", "/app?market=BTC-PERP"],
+          ["Open the app on one position", "/app?position=<position address>"],
+          ["Share page for a position", "/t/<position address>"],
+          ["PnL card image (PNG)", "/api/card/<position address>"],
           ["Wick Atlas (real crash data)", <A key="w" href="/atlas">/atlas</A>],
           ["Solana Blink page", <A key="b" href="/blink">/blink</A>],
-          ["Actions manifest", <A key="m" href="/actions.json">/actions.json</A>],
+          ["Actions manifest", "/actions.json"],
           ["Action endpoint", "/api/actions/band"],
-          ["Live protocol state (JSON)", <A key="o" href="/api/overview">/api/overview</A>],
+          ["Live protocol state (JSON)", "/api/overview"],
           ["Source code (MIT)", <A key="g" href={REPO}>github.com/bigmantech001/Wickless</A>],
-          ["Program id", PROGRAM_ID],
-          ["Network today", "Localnet with a test oracle. Devnet deployment pending."],
+          ["Program id (devnet and localnet)", PROGRAM_ID],
+          ["Test USDC mint (devnet)", "2WmEDaY9Bs3DSdGnGhMeEC9gqvSmK1ckBYhJ7hNJ9PY1"],
+          ["Upgrade authority and admin (devnet)", "9WsviqHUMftkVGQ68qE3YThKdkCFbqew2xmjMaYGaRbe"],
+          ["Network today", "Solana devnet since 2026-12-06: SOL-PERP and BTC-PERP on Pyth prices, test USDC. Not on mainnet."],
         ]}
       />
 
@@ -65,9 +71,10 @@ export default function Page() {
         The on-chain program is Rust on <strong>Anchor 0.31.1</strong>: 13 instructions, 4 account types and 31 error codes, with every
         amount and price in 6-decimal fixed point (<C>MICRO_SCALE = 1_000_000</C>). Prices come from <strong>Pyth</strong> through the
         Pyth Solana Receiver, read by a small parser in <C>oracle.rs</C> that only accepts fully verified updates; a separate{" "}
-        <C>manual-oracle</C> Cargo feature allows admin-set prices for local demos and is never built for mainnet. The app is{" "}
+        <C>manual-oracle</C> Cargo feature allows admin-set prices for demos. The localnet and devnet builds include it, so the wick
+        replay works on both; a mainnet build never does. The app is{" "}
         <strong>Next.js 16.5</strong> with React 19 and Tailwind 4. Its server routes build transactions with the Anchor client and either
-        sign them with a local demo key or return them unsigned for a Phantom or Solflare wallet. Charts use TradingView&apos;s
+        sign them with a server-held demo key or return them unsigned for a Phantom or Solflare wallet. Charts use TradingView&apos;s
         lightweight-charts 5.3. Keys live in <C>.wickless-keys/</C> (gitignored) or in environment variables, and mainnet mode loads no
         keys at all. A TypeScript admin CLI and keeper bot in <C>scripts/</C> run markets outside the app.
       </P>
@@ -82,8 +89,9 @@ export default function Page() {
       </OL>
 
       <Note tone="risk" label="before you trade">
-        Wickless has <strong>not been audited</strong>. It is a hackathon build that runs on a local validator with test USDC and an
-        admin-set test oracle. Nothing here is an offer of a financial product, and leverage can lose your whole collateral.
+        Wickless has <strong>not been audited</strong>. It is a hackathon build, live on Solana devnet with test USDC; it is not on
+        mainnet and not publicly hosted yet. Nothing here is an offer of a financial product, and leverage can lose your whole
+        collateral.
       </Note>
     </DocPage>
   );

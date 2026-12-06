@@ -18,9 +18,9 @@ export const CHAPTERS: Chapter[] = [
   { href: "/docs/trading", title: "Trading with a band", short: "Trading", blurb: "Opening, sizing, watching and closing a position" },
   { href: "/docs/liquidity", title: "Liquidity and keepers", short: "Liquidity", blurb: "The pool on the other side and who rebalances it" },
   { href: "/docs/evidence", title: "Evidence: Atlas and replay", short: "Evidence", blurb: "Real crash data and the on-chain replay, with numbers" },
-  { href: "/docs/api", title: "Blink and HTTP API", short: "Blink & API", blurb: "Solana Actions and the app's server routes" },
+  { href: "/docs/api", title: "Blink and HTTP API", short: "Blink & API", blurb: "The Solana Action, share cards and the app's server routes" },
   { href: "/docs/program", title: "Program reference", short: "Program", blurb: "Instructions, accounts, limits and errors" },
-  { href: "/docs/run", title: "Run it yourself", short: "Run it", blurb: "Commands, environment, deployment and the repo map" },
+  { href: "/docs/run", title: "Run it yourself", short: "Run it", blurb: "Commands, environment, the devnet deploy and the repo map" },
   { href: "/docs/limits", title: "Limits and FAQ", short: "Limits", blurb: "What is real, what is a demo, and what is missing" },
 ];
 

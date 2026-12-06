@@ -22,7 +22,7 @@ const PRESETS = [
   },
   {
     id: "short_squeeze",
-    title: "Short squeeze",
+    title: "Squeeze and fade",
     detail: "5x short at $200, band $216–232. Price squeezes 14% to $228, then fades to $190.",
   },
 ] as const;
@@ -48,7 +48,7 @@ export function ReplayView({ overview, notify, refresh }: ViewProps) {
     try {
       const res = await postJson<WickReplayResult>("/api/replay", { presetId: preset });
       setResult(res);
-      notify({ tone: "ok", title: "Replay finished", detail: `${res.ticks.length} steps landed on-chain` });
+      notify({ tone: "ok", title: "Replay finished", detail: `${res.ticks.length} steps landed on chain` });
       void refresh();
     } catch (err) {
       notify({ tone: "error", title: "Replay failed", detail: errorMessage(err, "Request failed") });
@@ -80,10 +80,10 @@ export function ReplayView({ overview, notify, refresh }: ViewProps) {
         </div>
         <Button variant="primary" size="lg" className="mt-4 w-full" onClick={run} disabled={running}>
           {running && <Spinner />}
-          {running ? "Running on-chain" : "Run replay"}
+          {running ? "Running on chain" : "Run replay"}
         </Button>
         <p className="mt-3 text-[12px] leading-relaxed text-fg-3">
-          Runs on an isolated market. Every step is a real transaction: an oracle update, then a keeper rebalance. The
+          Runs on an isolated market. Every step is two real transactions: an oracle update, then a keeper rebalance. The
           standard perp is computed alongside with 5% maintenance margin.
         </p>
       </Panel>
@@ -129,7 +129,7 @@ function ReplayResult({ result, overview }: { result: WickReplayResult; overview
             sub={`Liquidation price ${formatPrice(result.hardLiqPrice)}`}
           />
           <Stat label="Lowest exposure" value={`${minWeight.toFixed(0)}%`} sub={`Band ${formatPrice(result.bandLow)}–${formatPrice(result.bandHigh)}`} />
-          <Stat label="Fees paid" value={formatUsd(fees)} sub="Taker and rebalance" />
+          <Stat label="Fees paid" value={formatUsd(fees)} sub="Open fee and rebalances" />
         </div>
         <div className="mt-5 border-t border-line pt-4">
           <ReplayChart result={result} />
@@ -202,8 +202,8 @@ function ReplayChart({ result }: { result: WickReplayResult }) {
     const priceLines: PriceLineSpec[] = [
       { price: result.entryPrice, color: "#8b94a7", title: "Entry", style: "dotted" },
       { price: result.hardLiqPrice, color: "#ff5a5f", title: "Std liq", style: "dashed" },
-      { price: result.bandHigh, color: "#ffb224", title: result.isLong ? "Band top" : "Band start", style: "dashed" },
-      { price: result.bandLow, color: "#ffb224", title: result.isLong ? "Band end" : "Band edge", style: "dashed" },
+      { price: result.bandHigh, color: "#ffb224", title: result.isLong ? "Band start" : "Band end", style: "dashed" },
+      { price: result.bandLow, color: "#ffb224", title: result.isLong ? "Band end" : "Band start", style: "dashed" },
     ];
     const liq = t.findIndex((x) => x.hardPerpLiquidated);
     const markers: MarkerSpec[] =

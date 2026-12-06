@@ -121,7 +121,7 @@ export function AtlasView() {
           </div>
           {!valid && (
             <div className="border-l-2 border-down bg-down/10 px-3 py-2 text-[12.5px] text-fg">
-              The program would refuse this band: {results[0]?.r.preview.reason.toLowerCase()}.
+              The program would refuse this band. {results[0]?.r.preview.reason}.
             </div>
           )}
         </div>
@@ -217,7 +217,7 @@ export function AtlasView() {
           <div className="text-[14px] font-semibold text-fg">Wickless</div>
           <p className="mt-2">
             Band sizing as on chain: size = w(P) × full size, PnL settled at each rebalance, {ATLAS_DEFAULTS.rebalanceFeeBps / 100}% fee on size
-            changed. Each candle is walked open → high → low → close with a rebalance every {params.keeperStepPct}% of movement, so losses
+            changed. Each candle is walked open → high → low → close (low first on green candles) with a rebalance every {params.keeperStepPct}% of movement, so losses
             land on the worst print of the minute. Not modelled: funding, slippage, keeper outages, and the program&apos;s cap on re-levering
             after losses (which would make deep bands fare better than shown).
           </p>
@@ -272,7 +272,7 @@ function EventDetail({ ev, r, params }: { ev: AtlasData["events"][number]; r: At
     () => [
       { price: r.entry, color: "#8b94a7", title: "Entry", style: "dotted" },
       { price: r.preview.hardLiqPrice, color: "#ff5a5f", title: "Std liq", style: "dashed" },
-      { price: r.bandHigh, color: "#ffb224", title: r.isLong ? "Band top" : "Band end", style: "dashed" },
+      { price: r.bandHigh, color: "#ffb224", title: r.isLong ? "Band start" : "Band end", style: "dashed" },
       { price: r.bandLow, color: "#ffb224", title: r.isLong ? "Band end" : "Band start", style: "dashed" },
     ],
     [r]

@@ -30,7 +30,9 @@ export function cardFacts(card: PositionCard) {
   const lev = `${Math.abs(card.leverage - near) < 0.06 ? near : card.leverage.toFixed(1)}x`;
   const touched = p.minWeightPctSeen < 99.5;
   const story = touched
-    ? `The band cut size to ${p.minWeightPctSeen.toFixed(0)}% at the low and the position stayed open.`
+    ? p.isOpen
+      ? `The band cut size to ${p.minWeightPctSeen.toFixed(0)}% at the worst point and the position is still open.`
+      : `The band cut size to ${p.minWeightPctSeen.toFixed(0)}% at the worst point instead of liquidating the position.`
     : "Price never reached the band: full size the whole way.";
   const roiText = `${roi >= 0 ? "+" : ""}${roi.toFixed(1)}%`;
   return { p, pnl, roi, roiText, exit, side, lev, touched, story };
@@ -46,7 +48,7 @@ function Stat({ k, v, tone }: { k: string; v: string; tone?: string }) {
 }
 
 /** Price axis with the band, entry and exit, so the card shows where the trade happened. */
-function BandStrip({ entry, exit, low, high, up }: { entry: number; exit: number; low: number; high: number; up: boolean }) {
+function BandStrip({ entry, exit, low, high, up, isOpen }: { entry: number; exit: number; low: number; high: number; up: boolean; isOpen: boolean }) {
   const W = 1072;
   const lo = Math.min(entry, exit, low);
   const hi = Math.max(entry, exit, high);
@@ -67,7 +69,7 @@ function BandStrip({ entry, exit, low, high, up }: { entry: number; exit: number
       />
       <div style={{ position: "absolute", left: x(low), top: 52, display: "flex", fontFamily: "JetBrains Mono", fontSize: 13, letterSpacing: 1, color: C.band }}>BAND</div>
       {marker(entry, `ENTRY ${formatPrice(entry)}`, C.fg, true)}
-      {marker(exit, `EXIT ${formatPrice(exit)}`, up ? C.up : C.down, false)}
+      {marker(exit, `${isOpen ? "MARK" : "EXIT"} ${formatPrice(exit)}`, up ? C.up : C.down, false)}
     </div>
   );
 }
@@ -131,7 +133,7 @@ export async function tradeCardImage(card: PositionCard) {
       </div>
 
       <div style={{ position: "absolute", left: 64, top: 368, display: "flex" }}>
-        <BandStrip entry={p.entryPrice} exit={f.exit} low={p.bandLow} high={p.bandHigh} up={up} />
+        <BandStrip entry={p.entryPrice} exit={f.exit} low={p.bandLow} high={p.bandHigh} up={up} isOpen={p.isOpen} />
       </div>
 
       <div style={{ position: "absolute", left: 64, right: 64, top: 456, display: "flex", border: `1px solid ${C.line}`, background: "rgba(7,10,17,0.82)" }}>

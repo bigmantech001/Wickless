@@ -43,7 +43,12 @@ export default function Page() {
       <P>
         The <A href="/app?tab=replay">replay tab</A> calls <C>POST /api/replay</C>. The server opens a fresh Wickless position on an
         isolated test market, <C>WICK-DEMO</C>, then walks a scripted price path: for each step it sets the oracle price in one
-        transaction and rebalances the position in the next, then closes. Every preset is a $200 position at 5x from a $200 entry.
+        transaction and rebalances the position in the next, then closes. Every preset puts up $200 of collateral at 5x from a $200
+        entry: a full size of 5 SOL.
+      </P>
+      <P>
+        The replay runs wherever the program was built with <C>manual-oracle</C> and the server holds the admin and demo keys. That
+        is localnet and the devnet deployment; a mainnet build has neither.
       </P>
       <Table
         label="measured on chain"
@@ -122,8 +127,9 @@ export default function Page() {
         reserve math, and the Pyth parser against real mainnet SOL/USD account bytes.{" "}
         <strong>8 integration tests</strong> (<C>npm run test:anchor</C>) run against a manual-oracle validator: admin-only market
         creation, rejected unsafe bands, a -17% wick that the position survives, a +14% squeeze, LP pricing with open profit, the open
-        interest cap and payout cap, reserve-blocked withdrawals, pause semantics and Pyth oracle checks. Each integration test checks the
-        vault invariant: vault balance equals LP collateral plus open collateral.
+        interest cap and payout cap, reserve-blocked withdrawals, pause semantics and Pyth oracle checks. The integration tests check the
+        vault invariant after their trades: vault balance equals LP collateral plus open collateral. None of these run against devnet;
+        the devnet deployment is exercised by hand through the app and the replay.
       </P>
     </DocPage>
   );

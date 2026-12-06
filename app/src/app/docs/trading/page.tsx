@@ -40,7 +40,13 @@ export default function Page() {
     >
       <H2 id="open" n="3.1" title="Opening a position" />
       <P>
-        The order form on the <A href="/app">Trade tab</A> has five inputs. Changing side or leverage resets the band to the suggestion.
+        The order form on the <A href="/app">Trade tab</A> has five inputs. Changing side resets the band to the suggestion. Changing
+        leverage moves the band only while it is still on the suggestion; a band you edited stays where you put it.
+      </P>
+      <P>
+        The landing page has a shorter path: pick a market, a side and 3x, 5x or 10x, and <C>POST /api/try</C> opens a $100 position
+        from the shared demo account with the suggested band. It needs no wallet and is limited to one open per visitor every 20
+        seconds.
       </P>
       <Table
         head={["Control", "What it does", "Default"]}
@@ -117,6 +123,11 @@ short    band = [ P x (1 + 0.55m) , P x (1 + 1.15m) ]
         on the active size (never more than the remaining equity) and pays out. A winner&apos;s payout is capped at their own collateral
         plus the LP pool&apos;s realised collateral, so one trader&apos;s profit is never paid from another trader&apos;s deposit.
       </P>
+      <P>
+        After a close the app opens a share sheet with the trade&apos;s PnL card. The same card is served at{" "}
+        <C>/api/card/&lt;position address&gt;</C> and has a public page at <C>/t/&lt;position address&gt;</C>, both read from the
+        position account on chain. <C>/app?position=&lt;address&gt;</C> opens the Trade tab with that position selected.
+      </P>
 
       <H2 id="markets" n="3.5" title="Markets and fees" />
       <P>
@@ -128,17 +139,23 @@ short    band = [ P x (1 + 0.55m) , P x (1 + 1.15m) ]
         minWidth={720}
         rows={rows}
       />
+      <Note tone="caveat" label="devnet">
+        Devnet runs SOL-PERP and BTC-PERP, each seeded with $100,000 of test USDC. JUP-PERP is in the devnet spec but has not been
+        created: its sponsored Pyth feed on devnet goes minutes stale, and pushing fresh updates needs a Hermes API key.
+      </Note>
 
       <H2 id="oracle" n="3.6" title="The test oracle" />
       <P>
         On localnet the markets use an admin-set price, so you can stage a wick on purpose. The Test oracle panel offers -10%, -5%, +5%
         and +10% buttons or a typed price. Applying it calls <C>POST /api/shock</C>, which sets the new price on chain and then runs a
         keeper pass in the server: every open position whose last mark differs is rebalanced, and any position left with zero equity is
-        settled. The panel only appears on test-oracle markets when the server holds the admin key.
+        settled. The panel only appears on test-oracle markets when the server holds the admin key. On devnet the listed markets
+        follow Pyth, so the panel does not appear and <C>/api/shock</C> answers 409 for them. The only test-oracle market there is the
+        replay&apos;s <C>WICK-DEMO</C>.
       </P>
 
       <Note tone="caveat" label="the chart">
-        The candles on the Trade tab are Binance spot data from <C>/api/candles</C>, shown for reference. On test-oracle markets the
+        The candles on the Trade tab are Binance spot candles (USDT pairs), fetched through <C>/api/candles</C> and shown for reference. On test-oracle markets the
         entry, band and liquidation levels are not drawn on them, because the market settles at the admin-set price, not at Binance&apos;s.
       </Note>
     </DocPage>

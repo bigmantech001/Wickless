@@ -29,7 +29,7 @@ function Ctas({ center }: { center?: boolean }) {
         Launch app
       </ButtonLink>
       <ButtonLink href="/app?tab=replay" size="lg">
-        Run a wick on-chain
+        Run a wick on chain
       </ButtonLink>
       <a href="#mechanism" className="px-2 font-mono text-[12.5px] text-fg-3 transition-colors hover:text-band">
         how it works ↓

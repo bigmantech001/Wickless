@@ -82,7 +82,7 @@ export function LandingPage() {
               ))}
             </div>
             <p className="mt-8 border-t border-line pt-4 text-[13px] leading-relaxed text-fg-2">
-              Measured, not modelled: the app&apos;s replay runs the Wickless position on a local validator and walks the price $200 →
+              Measured, not modeled: the app&apos;s replay runs the Wickless position on Solana devnet, on an isolated test-oracle market, and walks the price $200 →
               $166 → $196 in 16 transactions, each with a signature. The standard perp is computed from the same path.
             </p>
           </div>
@@ -109,7 +109,7 @@ export function LandingPage() {
               <tbody className="divide-y divide-line">
                 {[
                   ["P ≥ P_high", "100%", "full position, like any perp"],
-                  ["halfway into the band", "50%", "half the loss so far settled"],
+                  ["halfway into the band", "50%", "half size, loss so far settled in USDC"],
                   ["P ≤ P_low", "0%", "flat, collateral left in USDC"],
                 ].map(([a, b, c]) => (
                   <tr key={a}>
@@ -137,7 +137,7 @@ export function LandingPage() {
 
       {/* ---------------------------------------------------------- 04 OUTCOMES */}
       <Section n="04" tag="outcomes" id="outcomes" title="Same move, two positions, real transactions."
-        intro="Three scripted paths, run against the deployed program on a local validator. $200 collateral at 5x on both sides; the standard perp uses 5% maintenance margin.">
+        intro="Three scripted paths, run against the program deployed on Solana devnet, on an isolated test-oracle market. $200 collateral at 5x on both sides; the standard perp uses 5% maintenance margin.">
         <div className="grid gap-5 lg:grid-cols-3" data-reveal-group>
           <Outcome
             name="Flash wick"
@@ -218,7 +218,7 @@ export function LandingPage() {
             </div>
             <div data-label="method" className="frame p-6 font-mono text-[11.5px] leading-relaxed text-fg-3">
               Binance SOL/USDT 1-minute candles · program fee schedule · keeper rebalance every 0.5% move, losses taken at each
-              minute&apos;s worst print · funding and slippage not modelled
+              minute&apos;s worst print · funding and slippage not modeled
             </div>
           </div>
         </div>
@@ -247,8 +247,8 @@ export function LandingPage() {
             <FeeFlow />
           </div>
           <div className="grid gap-5" data-reveal-group>
-            <Fact k="Earns" v="Taker fees + rebalance fees" text="0.10% on open and close (0.05% in the demo markets), 0.15–0.20% on every size change keepers make, plus losing traders' collateral." />
-            <Fact k="Priced at" v="Pool value, PnL marked" text="Shares price open positions at the oracle, so nobody can deposit or withdraw ahead of unrealised trader PnL." />
+            <Fact k="Earns" v="Taker fees + rebalance fees" text="On devnet: 0.05% on open and close, and 0.15% (SOL) or 0.10% (BTC) of every size change keepers make. The mainnet spec is 0.10% taker and 0.15–0.20% rebalance. Plus losing traders' collateral." />
+            <Fact k="Priced at" v="Pool value, PnL marked" text="Shares price open positions at the oracle, so nobody can deposit or withdraw ahead of unrealized trader PnL." />
             <Fact k="Risk" v="LPs lose when traders win" text="During a move, part of the pool sits in the reserve and can't be withdrawn until open interest shrinks." />
           </div>
         </div>
@@ -259,14 +259,14 @@ export function LandingPage() {
         intro="A band is a liquidation spread over dozens of small trades. On most chains, the fees for those trades would cost more than the liquidation they replace.">
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4" data-reveal-group>
           <Metric v="5,000" k="lamports base fee per signature" text="Keepers can resize every position whenever its weight moves, not once a day." />
-          <Metric v="400ms" k="slot time" text="The ramp tracks price closely, so the realised path stays near the continuous worst case." />
+          <Metric v="400ms" k="slot time" text="The ramp tracks price closely, so the realized path stays near the continuous worst case." />
           <Metric v="1 tx" k="price sync + rebalances" text="sync_price copies the latest posted Pyth price and the rebalances follow in the same transaction, so every resize uses the fresh mark." />
           <Metric v="0" k="permission needed" text="rebalance_band is open to anyone. The keeper batches up to six positions per transaction by default." />
         </div>
         <div data-reveal-one data-label="stack" className="frame mt-5 grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
           {[
             ["Program", "Anchor 0.31 · Rust"],
-            ["Oracle", "Pyth pull · PriceUpdateV2"],
+            ["Oracle", "Pyth · PriceUpdateV2 sponsored feeds"],
             ["Collateral", "SPL USDC · 6 decimals"],
             ["Program ID", live?.programId ? shortAddress(live.programId) : "—"],
           ].map(([k, v]) => (
@@ -280,8 +280,8 @@ export function LandingPage() {
           <div>
             <div className="text-[17px] font-bold text-fg">Open a band from a post on X.</div>
             <p className="mt-2 max-w-[70ch] text-[13.5px] leading-relaxed text-fg-2">
-              Wickless ships a Solana Action. The /blink link unfurls into a card in Blink-aware wallets and on X that opens a SOL band
-              position in one signature, with a devnet faucet button for test USDC.
+              Wickless ships a Solana Action. The /blink link unfurls into a card in Blink-aware wallets and clients (on X, with a Blink-enabled wallet extension) that opens a SOL
+              band position in one signature, with a devnet faucet button for test USDC.
             </p>
           </div>
           <ButtonLink href="/blink" size="lg">
@@ -332,13 +332,13 @@ export function LandingPage() {
             <div className="absolute inset-0 bg-canvas/55 sm:hidden" />
           </div>
           <div className="relative max-w-[700px] px-6 py-16 sm:px-12 sm:py-24">
-            <div className="kicker !text-band">Localnet demo · funded account included</div>
+            <div className="kicker !text-band">Live on Solana devnet · funded demo account included</div>
             <h2 className="mt-4 text-[clamp(32px,5vw,60px)] font-extrabold leading-[1] tracking-[-0.035em] text-fg">
               <span className="block">Open a band.</span>
               <span className="block">Then try to wick it.</span>
             </h2>
             <p className="mt-5 max-w-[48ch] text-[16px] text-fg-2">
-              The app ships with a demo account, a test oracle you can shock, and the on-chain replay. No wallet needed to look around.
+              The app runs on Solana devnet with a shared demo account, a test-USDC faucet and the on-chain wick replay. No wallet needed to look around.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href="/app" variant="primary" size="lg">
@@ -618,12 +618,12 @@ function Metric({ v, k, text }: { v: string; k: string; text: string }) {
 }
 
 const FAQS: [string, string][] = [
-  ["Is this a prediction market?", "No. Wickless is a perpetual futures protocol: leveraged long or short exposure to SOL, BTC and JUP, collateralised in USDC and priced by Pyth."],
+  ["Is this a prediction market?", "No. Wickless is a perpetual futures protocol: leveraged long or short exposure to SOL and BTC (JUP is specified but not live on devnet), collateralized in USDC and priced by Pyth."],
   ["Can a Wickless position still lose everything?", "Yes, in two ways: a band that is very deep for its leverage (the program caps the continuous worst case at 92% of collateral), or a gap where price jumps past the band between rebalances. Equity never goes below zero, and you never owe more than you deposited."],
-  ["Who runs the keepers?", "Anyone. rebalance_band is permissionless and the repository ships a keeper bot that refreshes Pyth feeds, rebalances in batches of six and settles empty positions. A production deployment should run at least two on separate machines and RPCs."],
+  ["Who runs the keepers?", "Anyone. rebalance_band is permissionless and the repository ships a keeper bot that syncs the latest Pyth price, rebalances in batches of six and settles empty positions. A production deployment should run at least two on separate machines and RPCs."],
   ["Why not just use a stop-loss?", "A stop-loss exits all at once at the first touch, so a wick still takes you out. A band exits gradually and re-enters on the way back, without any order sitting on a book."],
-  ["What do the rebalance fees cost?", "0.15% (0.20% on JUP) of the size changed, paid to LPs. In the flash-wick simulation at the top of this page, the trip deep into the band and back costs about $4 in rebalance fees on $1,000 of notional."],
-  ["Is it live on mainnet?", "No. It runs on localnet with a test oracle, and the code is ready for a guarded devnet and mainnet launch with caps. It has not been audited, and mainnet should wait for one."],
+  ["What do the rebalance fees cost?", "0.15% of the size changed on SOL (0.10% on BTC on devnet), paid to LPs. In the flash-wick simulation at the top of this page, the trip deep into the band and back costs about $4 in rebalance fees on $1,000 of notional."],
+  ["Is it live on mainnet?", "No. It is live on Solana devnet: SOL-PERP and BTC-PERP on live Pyth prices, with test USDC from a faucet. The code has caps for a guarded mainnet launch, but it has not been audited, and mainnet should wait for an audit."],
 ];
 
 function Faq() {

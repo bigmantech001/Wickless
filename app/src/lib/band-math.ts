@@ -93,7 +93,7 @@ export function validateBandPreview(p: {
   return {
     ...base,
     valid,
-    reason: valid ? "Worst case stays within 92% of collateral" : "Band too deep for this leverage: raise it or lower leverage",
+    reason: valid ? "Worst case stays within 92% of collateral" : "Band too deep for this leverage. Move it closer to entry or lower leverage",
     worstCaseLoss,
     riskUsedPct,
   };

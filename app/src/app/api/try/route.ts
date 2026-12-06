@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   if (wait > 0) {
     const secs = Math.ceil(wait / 1000);
     return NextResponse.json(
-      { ok: false, error: `One quick trade every ${PER_VISITOR_MS / 1000} seconds. Try again in ${secs}s, or open the full app.`, retryAfter: secs },
+      { ok: false, error: `Quick trades are rate limited. Try again in ${secs}s, or open the full app.`, retryAfter: secs },
       { status: 429, headers: { "Retry-After": String(secs) } }
     );
   }

@@ -33,8 +33,8 @@ export function BlinkPage() {
   const blinkUrl = `${origin}/blink`;
   const actionUrl = `solana-action:${origin}/api/actions/band`;
   const dial = `https://dial.to/?action=${encodeURIComponent(actionUrl)}`;
-  const tweet = `https://x.com/intent/post?text=${encodeURIComponent(
-    "A 5x SOL long that gets flattened by a wick instead of liquidated. Open one with a price band:"
+  const tweet = `https://x.com/intent/tweet?text=${encodeURIComponent(
+    "A 5x SOL long that shrinks through a wick instead of getting liquidated. Open one with a price band:"
   )}&url=${encodeURIComponent(blinkUrl)}`;
 
   return (
@@ -49,8 +49,8 @@ export function BlinkPage() {
         Open a band from <span className="glow-band text-band">anywhere.</span>
       </h1>
       <p className="mt-5 max-w-[64ch] text-[16px] leading-relaxed text-fg-2 sm:text-[17px]">
-        This link is a Solana Action. Posted on X or opened in a Blink-aware wallet, it unfurls into a card that opens a SOL band
-        position in one signature: no site visit, no app install.
+        This link is a Solana Action. Opened in a Blink-aware wallet or client, or seen on X with a Blink-enabled wallet extension, it unfurls
+        into a card that opens a SOL band position in one signature, without visiting this site.
       </p>
 
       <div className="mt-10 grid gap-5 lg:grid-cols-[440px_minmax(0,1fr)]">

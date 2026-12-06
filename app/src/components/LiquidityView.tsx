@@ -62,7 +62,7 @@ export function LiquidityView(props: ViewProps) {
           <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
             <Stat label="LP collateral" value={formatUsd(market.totalLpCollateral)} />
             <Stat label="Pool value" value={formatUsd(market.lpValue)} sub="Marks open trader PnL" />
-            <Stat label="Reserve required" value={formatUsd(market.lpReserveRequired)} sub={`${market.minLpReservePct.toFixed(0)}% of full-size OI`} />
+            <Stat label="Reserve required" value={formatUsd(market.lpReserveRequired)} sub={`${market.minLpReservePct.toFixed(0)}% of the larger side's full size`} />
             <Stat label="Open-interest room" value={formatCompactUsd(market.openInterestCapacity)} />
             <Stat label="Long full size" value={formatCompactUsd(market.longMaxNotional)} sub={`${formatCompactUsd(market.longNotional)} active`} />
             <Stat label="Short full size" value={formatCompactUsd(market.shortMaxNotional)} sub={`${formatCompactUsd(market.shortNotional)} active`} />

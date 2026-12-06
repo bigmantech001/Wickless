@@ -163,13 +163,13 @@ function Receipt({ live, result, market, onAgain }: { live: WicklessOverview; re
           <div className="h-full bg-band/70" style={{ width: `${(1 - reach) * 100}%` }} />
         </div>
         <p className="mt-2 text-[12.5px] leading-snug text-fg-2">
-          A wick into the band shrinks this position step by step instead of liquidating it. Want to see one?
+          A wick into the band shrinks this position step by step instead of liquidating it. The replay shows one on a test market.
         </p>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2">
         <ButtonLink href="/app?tab=replay" variant="primary">
-          Now wick it →
+          Watch a wick replay →
         </ButtonLink>
         <ButtonLink href={`/app?market=${encodeURIComponent(result.symbol)}&position=${result.positionAddress}`}>Manage in app →</ButtonLink>
       </div>

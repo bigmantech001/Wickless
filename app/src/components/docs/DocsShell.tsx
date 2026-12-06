@@ -185,6 +185,29 @@ function ContentsSheet({ open, onClose, active, pathname }: { open: boolean; onC
               </Link>
             ))}
           </div>
+          <div className="border-t border-line px-4 py-3">
+            <div className="pb-1 font-mono text-[10px] uppercase tracking-[0.2em] text-fg-3">Elsewhere</div>
+            {TOP_LINKS.map(([label, href]) =>
+              href.startsWith("http") ? (
+                <a
+                  key={href}
+                  href={href}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={onClose}
+                  className="flex min-h-11 items-center gap-3 text-[14.5px] text-fg-2 active:text-band"
+                >
+                  <span className="w-9 font-mono text-[11px] text-band">↗</span>
+                  {label}
+                </a>
+              ) : (
+                <Link key={href} href={href} onClick={onClose} className="flex min-h-11 items-center gap-3 text-[14.5px] text-fg-2 active:text-band">
+                  <span className="w-9 font-mono text-[11px] text-band">→</span>
+                  {label}
+                </Link>
+              )
+            )}
+          </div>
         </div>
       </div>
     </div>

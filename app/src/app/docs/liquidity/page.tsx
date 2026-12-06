@@ -49,7 +49,7 @@ share price = lp_value / total_lp_shares`}</Pre>
         </li>
         <li>
           <strong>Reserve</strong>: LP collateral must cover <C>min_lp_reserve_bps</C> of the larger side&apos;s{" "}
-          <strong>full-size</strong> notional, 20% in the demo markets and 50% on the mainnet specs. Full size, not current size, because
+          <strong>full-size</strong> notional, 20% on the localnet and devnet markets and 50% on the mainnet specs. Full size, not current size, because
           bands re-lever when price recovers. The same check stops new positions with <C>OpenInterestCapExceeded</C>.
         </li>
       </UL>
@@ -78,7 +78,11 @@ share price = lp_value / total_lp_shares`}</Pre>
       </P>
 
       <H2 id="keeper" n="4.5" title="Running a keeper" />
-      <Pre>{`npm run keeper -- --url devnet --keypair ~/.config/solana/keeper.json`}</Pre>
+      <Pre>{`npm run keeper -- --url <devnet RPC URL> --keypair ~/.config/solana/keeper.json`}</Pre>
+      <P>
+        <C>--url devnet</C> is shorthand for the public devnet RPC, which is rate limited; a private RPC URL is steadier. Devnet&apos;s
+        SOL and BTC feeds are sponsored and refreshed by Pyth, usually within a minute, so the keeper mostly just rebalances there.
+      </P>
       <Table
         head={["Flag", "Default", "Meaning"]}
         minWidth={560}
@@ -93,10 +97,14 @@ share price = lp_value / total_lp_shares`}</Pre>
       />
       <P>Each pass does three things in order:</P>
       <UL>
-        <li>Pushes a fresh Pyth price through Hermes for any feed older than half its market&apos;s maximum age.</li>
         <li>
-          Rebalances every open position that needs it, in batches. Each transaction is <C>sync_price</C> followed by up to six{" "}
-          <C>rebalance_band</C> calls; a failing batch is retried one position at a time.
+          Pushes a fresh Pyth price through Hermes for any feed older than half its market&apos;s maximum age. This step needs{" "}
+          <C>HERMES_API_KEY</C>; on localnet it only logs a warning.
+        </li>
+        <li>
+          Rebalances every open position that needs it, in batches. Each transaction holds up to <C>--batch</C>{" "}
+          <C>rebalance_band</C> calls (six by default), with <C>sync_price</C> first on Pyth markets; a failing batch is retried one
+          position at a time.
         </li>
         <li>Settles positions whose equity is zero at the current price, including ones a rebalance just emptied.</li>
       </UL>
