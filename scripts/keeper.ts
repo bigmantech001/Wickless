@@ -18,6 +18,7 @@ import {
   bandWeightBps,
   big,
   configPda,
+  displayUrl,
   equityAtMicro,
   errorReason,
   feedIdHex,
@@ -240,7 +241,7 @@ async function pass() {
 async function main() {
   const balance = (await env.connection.getBalance(env.signer.publicKey)) / 1e9;
   log(
-    `keeper ${env.signer.publicKey.toBase58()} (${balance} SOL) on ${env.cluster} ${env.url}` +
+    `keeper ${env.signer.publicKey.toBase58()} (${balance} SOL) on ${env.cluster} ${displayUrl(env.url)}` +
       `${DRY ? " [dry-run]" : ""} · threshold ${REBALANCE_BPS} bps · batch ${BATCH} · priority ${PRIORITY_FEE} µlamports`
   );
   if (!DRY && balance < 0.05 && env.cluster !== "localnet") log("warning: keeper balance is low");

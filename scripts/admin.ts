@@ -44,6 +44,7 @@ import {
   usd,
   vaultPda,
   POSITION_MARKET_OFFSET,
+  displayUrl,
   type Env,
   type MarketAccount,
   type ParsedArgs,
@@ -86,7 +87,7 @@ async function fetchMarket(env: Env, symbol: string) {
 
 async function status(env: Env) {
   const { connection, program } = env;
-  console.log(`Cluster   ${env.cluster}  (${env.url})`);
+  console.log(`Cluster   ${env.cluster}  (${displayUrl(env.url)})`);
   console.log(`Program   ${PROGRAM_ID.toBase58()}`);
   console.log(`Signer    ${env.signer.publicKey.toBase58()}  ${(await connection.getBalance(env.signer.publicKey)) / 1e9} SOL`);
 

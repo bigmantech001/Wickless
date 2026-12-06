@@ -362,3 +362,13 @@ export function requireConfirmation(args: ParsedArgs, cluster: Cluster, summary:
     process.exit(1);
   }
 }
+
+/** An RPC URL for logs: provider keys in the query string are dropped. */
+export function displayUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    return u.origin + (u.pathname === "/" ? "" : u.pathname);
+  } catch {
+    return url;
+  }
+}
