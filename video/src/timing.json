@@ -1,0 +1,1922 @@
+{
+ "fps": 30,
+ "totalFrames": 4066,
+ "bpm": 100,
+ "beats": [
+  14,
+  32,
+  50,
+  68,
+  86,
+  104,
+  122,
+  140,
+  158,
+  176,
+  194,
+  212,
+  230,
+  248,
+  266,
+  284,
+  302,
+  320,
+  338,
+  356,
+  374,
+  392,
+  410,
+  428,
+  446,
+  464,
+  482,
+  500,
+  518,
+  536,
+  554,
+  572,
+  590,
+  608,
+  626,
+  644,
+  662,
+  680,
+  698,
+  716,
+  734,
+  752,
+  770,
+  788,
+  806,
+  824,
+  842,
+  860,
+  878,
+  896,
+  914,
+  932,
+  950,
+  968,
+  986,
+  1004,
+  1022,
+  1040,
+  1058,
+  1076,
+  1094,
+  1112,
+  1130,
+  1148,
+  1166,
+  1184,
+  1202,
+  1220,
+  1238,
+  1256,
+  1274,
+  1292,
+  1310,
+  1328,
+  1346,
+  1364,
+  1382,
+  1400,
+  1418,
+  1436,
+  1454,
+  1472,
+  1490,
+  1508,
+  1526,
+  1544,
+  1562,
+  1580,
+  1598,
+  1616,
+  1634,
+  1652,
+  1670,
+  1688,
+  1706,
+  1724,
+  1742,
+  1760,
+  1778,
+  1796,
+  1814,
+  1832,
+  1850,
+  1868,
+  1886,
+  1904,
+  1922,
+  1940,
+  1958,
+  1976,
+  1994,
+  2012,
+  2030,
+  2048,
+  2066,
+  2084,
+  2102,
+  2120,
+  2138,
+  2156,
+  2174,
+  2192,
+  2210,
+  2228,
+  2246,
+  2264,
+  2282,
+  2300,
+  2318,
+  2336,
+  2354,
+  2372,
+  2390,
+  2408,
+  2426,
+  2444,
+  2462,
+  2480,
+  2498,
+  2516,
+  2534,
+  2552,
+  2570,
+  2588,
+  2606,
+  2624,
+  2642,
+  2660,
+  2678,
+  2696,
+  2714,
+  2732,
+  2750,
+  2768,
+  2786,
+  2804,
+  2822,
+  2840,
+  2858,
+  2876,
+  2894,
+  2912,
+  2930,
+  2948,
+  2966,
+  2984,
+  3002,
+  3020,
+  3038,
+  3056,
+  3074,
+  3092,
+  3110,
+  3128,
+  3146,
+  3164,
+  3182,
+  3200,
+  3218,
+  3236,
+  3254,
+  3272,
+  3290,
+  3308,
+  3326,
+  3344,
+  3362,
+  3380,
+  3398,
+  3416,
+  3434,
+  3452,
+  3470,
+  3488,
+  3506,
+  3524,
+  3542,
+  3560,
+  3578,
+  3596,
+  3614,
+  3632,
+  3650,
+  3668,
+  3686,
+  3704,
+  3722,
+  3740,
+  3758,
+  3776,
+  3794,
+  3812,
+  3830,
+  3848,
+  3866,
+  3884,
+  3902,
+  3920,
+  3938,
+  3956,
+  3974,
+  3992,
+  4010,
+  4028,
+  4046,
+  4064
+ ],
+ "music": {
+  "file": "audio/music.mp3",
+  "source": "elevenlabs-music"
+ },
+ "scenes": [
+  {
+   "id": "open",
+   "from": 0,
+   "durationInFrames": 450,
+   "lines": [
+    {
+     "voice": "narrator",
+     "text": "You go long on SOL. Two hundred dollars, five times leverage.",
+     "file": "audio/vo/open_0.mp3",
+     "startFrame": 14,
+     "durationFrames": 115,
+     "words": [
+      {
+       "word": "You",
+       "start": 14,
+       "end": 19
+      },
+      {
+       "word": "go",
+       "start": 21,
+       "end": 24
+      },
+      {
+       "word": "long",
+       "start": 26,
+       "end": 31
+      },
+      {
+       "word": "on",
+       "start": 32,
+       "end": 35
+      },
+      {
+       "word": "Sol.",
+       "start": 38,
+       "end": 50
+      },
+      {
+       "word": "Two",
+       "start": 54,
+       "end": 59
+      },
+      {
+       "word": "hundred",
+       "start": 61,
+       "end": 68
+      },
+      {
+       "word": "dollars,",
+       "start": 69,
+       "end": 82
+      },
+      {
+       "word": "five",
+       "start": 85,
+       "end": 94
+      },
+      {
+       "word": "times",
+       "start": 95,
+       "end": 103
+      },
+      {
+       "word": "leverage.",
+       "start": 105,
+       "end": 128
+      }
+     ]
+    },
+    {
+     "voice": "narrator",
+     "text": "Price drops seventeen percent for a few minutes. Then it comes back.",
+     "file": "audio/vo/open_1.mp3",
+     "startFrame": 141,
+     "durationFrames": 122,
+     "words": [
+      {
+       "word": "Price",
+       "start": 141,
+       "end": 152
+      },
+      {
+       "word": "drops",
+       "start": 153,
+       "end": 161
+      },
+      {
+       "word": "seventeen",
+       "start": 162,
+       "end": 175
+      },
+      {
+       "word": "percent",
+       "start": 177,
+       "end": 188
+      },
+      {
+       "word": "for",
+       "start": 189,
+       "end": 192
+      },
+      {
+       "word": "a",
+       "start": 193,
+       "end": 194
+      },
+      {
+       "word": "few",
+       "start": 196,
+       "end": 200
+      },
+      {
+       "word": "minutes.",
+       "start": 202,
+       "end": 215
+      },
+      {
+       "word": "Then",
+       "start": 224,
+       "end": 228
+      },
+      {
+       "word": "it",
+       "start": 230,
+       "end": 232
+      },
+      {
+       "word": "comes",
+       "start": 233,
+       "end": 239
+      },
+      {
+       "word": "back.",
+       "start": 241,
+       "end": 262
+      }
+     ]
+    },
+    {
+     "voice": "narrator",
+     "text": "You were right. You were liquidated anyway.",
+     "file": "audio/vo/open_2.mp3",
+     "startFrame": 275,
+     "durationFrames": 79,
+     "words": [
+      {
+       "word": "You",
+       "start": 275,
+       "end": 280
+      },
+      {
+       "word": "were",
+       "start": 281,
+       "end": 285
+      },
+      {
+       "word": "right.",
+       "start": 286,
+       "end": 299
+      },
+      {
+       "word": "You",
+       "start": 304,
+       "end": 307
+      },
+      {
+       "word": "were",
+       "start": 308,
+       "end": 312
+      },
+      {
+       "word": "liquidated",
+       "start": 313,
+       "end": 329
+      },
+      {
+       "word": "anyway.",
+       "start": 330,
+       "end": 353
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why",
+   "from": 450,
+   "durationInFrames": 300,
+   "lines": [
+    {
+     "voice": "narrator",
+     "text": "A standard perp has one liquidation price. Touch it once, and the whole position is gone. It doesn't matter where price goes next.",
+     "file": "audio/vo/why_0.mp3",
+     "startFrame": 464,
+     "durationFrames": 232,
+     "words": [
+      {
+       "word": "A",
+       "start": 464,
+       "end": 467
+      },
+      {
+       "word": "standard",
+       "start": 469,
+       "end": 481
+      },
+      {
+       "word": "perp",
+       "start": 482,
+       "end": 491
+      },
+      {
+       "word": "has",
+       "start": 493,
+       "end": 496
+      },
+      {
+       "word": "one",
+       "start": 499,
+       "end": 505
+      },
+      {
+       "word": "liquidation",
+       "start": 506,
+       "end": 523
+      },
+      {
+       "word": "price.",
+       "start": 525,
+       "end": 538
+      },
+      {
+       "word": "Touch",
+       "start": 543,
+       "end": 551
+      },
+      {
+       "word": "it",
+       "start": 553,
+       "end": 555
+      },
+      {
+       "word": "once,",
+       "start": 557,
+       "end": 567
+      },
+      {
+       "word": "and",
+       "start": 568,
+       "end": 571
+      },
+      {
+       "word": "the",
+       "start": 572,
+       "end": 574
+      },
+      {
+       "word": "whole",
+       "start": 575,
+       "end": 580
+      },
+      {
+       "word": "position",
+       "start": 580,
+       "end": 592
+      },
+      {
+       "word": "is",
+       "start": 593,
+       "end": 596
+      },
+      {
+       "word": "gone.",
+       "start": 597,
+       "end": 612
+      },
+      {
+       "word": "It",
+       "start": 627,
+       "end": 631
+      },
+      {
+       "word": "doesn't",
+       "start": 632,
+       "end": 638
+      },
+      {
+       "word": "matter",
+       "start": 639,
+       "end": 646
+      },
+      {
+       "word": "where",
+       "start": 648,
+       "end": 654
+      },
+      {
+       "word": "price",
+       "start": 656,
+       "end": 664
+      },
+      {
+       "word": "goes",
+       "start": 665,
+       "end": 672
+      },
+      {
+       "word": "next.",
+       "start": 674,
+       "end": 695
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "idea",
+   "from": 750,
+   "durationInFrames": 510,
+   "lines": [
+    {
+     "voice": "narrator",
+     "text": "Wickless replaces that line with a band.",
+     "file": "audio/vo/idea_0.mp3",
+     "startFrame": 764,
+     "durationFrames": 73,
+     "words": [
+      {
+       "word": "Wickless",
+       "start": 764,
+       "end": 778
+      },
+      {
+       "word": "replaces",
+       "start": 779,
+       "end": 793
+      },
+      {
+       "word": "that",
+       "start": 794,
+       "end": 799
+      },
+      {
+       "word": "line",
+       "start": 801,
+       "end": 808
+      },
+      {
+       "word": "with",
+       "start": 809,
+       "end": 812
+      },
+      {
+       "word": "a",
+       "start": 813,
+       "end": 814
+      },
+      {
+       "word": "band.",
+       "start": 816,
+       "end": 836
+      }
+     ]
+    },
+    {
+     "voice": "narrator",
+     "text": "As price falls into the band, the position shrinks, step by step. When price recovers, it grows back.",
+     "file": "audio/vo/idea_1.mp3",
+     "startFrame": 849,
+     "durationFrames": 201,
+     "words": [
+      {
+       "word": "As",
+       "start": 849,
+       "end": 854
+      },
+      {
+       "word": "price",
+       "start": 856,
+       "end": 865
+      },
+      {
+       "word": "falls",
+       "start": 866,
+       "end": 874
+      },
+      {
+       "word": "into",
+       "start": 875,
+       "end": 880
+      },
+      {
+       "word": "the",
+       "start": 882,
+       "end": 884
+      },
+      {
+       "word": "band,",
+       "start": 885,
+       "end": 898
+      },
+      {
+       "word": "the",
+       "start": 901,
+       "end": 904
+      },
+      {
+       "word": "position",
+       "start": 905,
+       "end": 917
+      },
+      {
+       "word": "shrinks,",
+       "start": 919,
+       "end": 933
+      },
+      {
+       "word": "step",
+       "start": 937,
+       "end": 944
+      },
+      {
+       "word": "by",
+       "start": 946,
+       "end": 949
+      },
+      {
+       "word": "step.",
+       "start": 951,
+       "end": 966
+      },
+      {
+       "word": "When",
+       "start": 979,
+       "end": 985
+      },
+      {
+       "word": "price",
+       "start": 987,
+       "end": 996
+      },
+      {
+       "word": "recovers,",
+       "start": 997,
+       "end": 1014
+      },
+      {
+       "word": "it",
+       "start": 1016,
+       "end": 1019
+      },
+      {
+       "word": "grows",
+       "start": 1020,
+       "end": 1028
+      },
+      {
+       "word": "back.",
+       "start": 1029,
+       "end": 1050
+      }
+     ]
+    },
+    {
+     "voice": "narrator",
+     "text": "No single price ends the trade.",
+     "file": "audio/vo/idea_2.mp3",
+     "startFrame": 1063,
+     "durationFrames": 65,
+     "words": [
+      {
+       "word": "No",
+       "start": 1063,
+       "end": 1070
+      },
+      {
+       "word": "single",
+       "start": 1072,
+       "end": 1081
+      },
+      {
+       "word": "price",
+       "start": 1082,
+       "end": 1092
+      },
+      {
+       "word": "ends",
+       "start": 1093,
+       "end": 1100
+      },
+      {
+       "word": "the",
+       "start": 1101,
+       "end": 1104
+      },
+      {
+       "word": "trade.",
+       "start": 1105,
+       "end": 1127
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proof",
+   "from": 1260,
+   "durationInFrames": 510,
+   "lines": [
+    {
+     "voice": "narrator",
+     "text": "This is the same wick, replayed on Solana devnet. Every step is a real transaction.",
+     "file": "audio/vo/proof_0.mp3",
+     "startFrame": 1274,
+     "durationFrames": 172,
+     "words": [
+      {
+       "word": "This",
+       "start": 1274,
+       "end": 1281
+      },
+      {
+       "word": "is",
+       "start": 1283,
+       "end": 1285
+      },
+      {
+       "word": "the",
+       "start": 1287,
+       "end": 1290
+      },
+      {
+       "word": "same",
+       "start": 1291,
+       "end": 1299
+      },
+      {
+       "word": "wick,",
+       "start": 1301,
+       "end": 1312
+      },
+      {
+       "word": "replayed",
+       "start": 1315,
+       "end": 1329
+      },
+      {
+       "word": "on",
+       "start": 1331,
+       "end": 1333
+      },
+      {
+       "word": "Solana",
+       "start": 1335,
+       "end": 1346
+      },
+      {
+       "word": "dev",
+       "start": 1348,
+       "end": 1353
+      },
+      {
+       "word": "net.",
+       "start": 1356,
+       "end": 1368
+      },
+      {
+       "word": "Every",
+       "start": 1381,
+       "end": 1390
+      },
+      {
+       "word": "step",
+       "start": 1392,
+       "end": 1400
+      },
+      {
+       "word": "is",
+       "start": 1401,
+       "end": 1404
+      },
+      {
+       "word": "a",
+       "start": 1405,
+       "end": 1406
+      },
+      {
+       "word": "real",
+       "start": 1408,
+       "end": 1414
+      },
+      {
+       "word": "transaction.",
+       "start": 1415,
+       "end": 1445
+      }
+     ]
+    },
+    {
+     "voice": "narrator",
+     "text": "The standard perp ends at zero. The Wickless position keeps $150.79 of its $200.",
+     "file": "audio/vo/proof_1.mp3",
+     "startFrame": 1458,
+     "durationFrames": 240,
+     "words": [
+      {
+       "word": "The",
+       "start": 1458,
+       "end": 1463
+      },
+      {
+       "word": "standard",
+       "start": 1464,
+       "end": 1476
+      },
+      {
+       "word": "perp",
+       "start": 1478,
+       "end": 1487
+      },
+      {
+       "word": "ends",
+       "start": 1490,
+       "end": 1498
+      },
+      {
+       "word": "at",
+       "start": 1500,
+       "end": 1502
+      },
+      {
+       "word": "zero.",
+       "start": 1504,
+       "end": 1522
+      },
+      {
+       "word": "The",
+       "start": 1533,
+       "end": 1537
+      },
+      {
+       "word": "Wickless",
+       "start": 1538,
+       "end": 1549
+      },
+      {
+       "word": "position",
+       "start": 1550,
+       "end": 1563
+      },
+      {
+       "word": "keeps",
+       "start": 1566,
+       "end": 1574
+      },
+      {
+       "word": "one",
+       "start": 1576,
+       "end": 1582
+      },
+      {
+       "word": "hundred",
+       "start": 1583,
+       "end": 1590
+      },
+      {
+       "word": "fifty",
+       "start": 1592,
+       "end": 1600
+      },
+      {
+       "word": "dollars",
+       "start": 1601,
+       "end": 1612
+      },
+      {
+       "word": "and",
+       "start": 1613,
+       "end": 1617
+      },
+      {
+       "word": "seventy-nine",
+       "start": 1619,
+       "end": 1638
+      },
+      {
+       "word": "cents,",
+       "start": 1639,
+       "end": 1653
+      },
+      {
+       "word": "of",
+       "start": 1660,
+       "end": 1662
+      },
+      {
+       "word": "its",
+       "start": 1664,
+       "end": 1668
+      },
+      {
+       "word": "two",
+       "start": 1669,
+       "end": 1674
+      },
+      {
+       "word": "hundred.",
+       "start": 1676,
+       "end": 1698
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "product",
+   "from": 1770,
+   "durationInFrames": 660,
+   "lines": [
+    {
+     "voice": "narrator",
+     "text": "Try it in one click. No wallet. A funded demo account opens a real position on chain.",
+     "file": "audio/vo/product_0.mp3",
+     "startFrame": 1784,
+     "durationFrames": 173,
+     "words": [
+      {
+       "word": "Try",
+       "start": 1784,
+       "end": 1792
+      },
+      {
+       "word": "it",
+       "start": 1793,
+       "end": 1795
+      },
+      {
+       "word": "in",
+       "start": 1797,
+       "end": 1798
+      },
+      {
+       "word": "one",
+       "start": 1800,
+       "end": 1805
+      },
+      {
+       "word": "click.",
+       "start": 1807,
+       "end": 1819
+      },
+      {
+       "word": "No",
+       "start": 1823,
+       "end": 1827
+      },
+      {
+       "word": "wallet.",
+       "start": 1829,
+       "end": 1843
+      },
+      {
+       "word": "A",
+       "start": 1856,
+       "end": 1859
+      },
+      {
+       "word": "funded",
+       "start": 1861,
+       "end": 1871
+      },
+      {
+       "word": "demo",
+       "start": 1872,
+       "end": 1880
+      },
+      {
+       "word": "account",
+       "start": 1882,
+       "end": 1893
+      },
+      {
+       "word": "opens",
+       "start": 1894,
+       "end": 1904
+      },
+      {
+       "word": "a",
+       "start": 1905,
+       "end": 1906
+      },
+      {
+       "word": "real",
+       "start": 1908,
+       "end": 1914
+      },
+      {
+       "word": "position",
+       "start": 1915,
+       "end": 1927
+      },
+      {
+       "word": "on",
+       "start": 1929,
+       "end": 1931
+      },
+      {
+       "word": "chain.",
+       "start": 1933,
+       "end": 1957
+      }
+     ]
+    },
+    {
+     "voice": "narrator",
+     "text": "In the app, you place the band yourself, and see the liquidation price it replaces.",
+     "file": "audio/vo/product_1.mp3",
+     "startFrame": 1970,
+     "durationFrames": 138,
+     "words": [
+      {
+       "word": "In",
+       "start": 1970,
+       "end": 1975
+      },
+      {
+       "word": "the",
+       "start": 1976,
+       "end": 1979
+      },
+      {
+       "word": "app,",
+       "start": 1981,
+       "end": 1989
+      },
+      {
+       "word": "you",
+       "start": 1991,
+       "end": 1994
+      },
+      {
+       "word": "place",
+       "start": 1996,
+       "end": 2004
+      },
+      {
+       "word": "the",
+       "start": 2005,
+       "end": 2007
+      },
+      {
+       "word": "band",
+       "start": 2008,
+       "end": 2014
+      },
+      {
+       "word": "yourself,",
+       "start": 2016,
+       "end": 2032
+      },
+      {
+       "word": "and",
+       "start": 2033,
+       "end": 2037
+      },
+      {
+       "word": "see",
+       "start": 2039,
+       "end": 2044
+      },
+      {
+       "word": "the",
+       "start": 2045,
+       "end": 2047
+      },
+      {
+       "word": "liquidation",
+       "start": 2048,
+       "end": 2065
+      },
+      {
+       "word": "price",
+       "start": 2067,
+       "end": 2076
+      },
+      {
+       "word": "it",
+       "start": 2077,
+       "end": 2079
+      },
+      {
+       "word": "replaces.",
+       "start": 2080,
+       "end": 2108
+      }
+     ]
+    },
+    {
+     "voice": "narrator",
+     "text": "Close the trade, and you get a card to share.",
+     "file": "audio/vo/product_2.mp3",
+     "startFrame": 2121,
+     "durationFrames": 79,
+     "words": [
+      {
+       "word": "Close",
+       "start": 2121,
+       "end": 2131
+      },
+      {
+       "word": "the",
+       "start": 2132,
+       "end": 2134
+      },
+      {
+       "word": "trade,",
+       "start": 2136,
+       "end": 2146
+      },
+      {
+       "word": "and",
+       "start": 2147,
+       "end": 2150
+      },
+      {
+       "word": "you",
+       "start": 2151,
+       "end": 2153
+      },
+      {
+       "word": "get",
+       "start": 2155,
+       "end": 2159
+      },
+      {
+       "word": "a",
+       "start": 2160,
+       "end": 2160
+      },
+      {
+       "word": "card",
+       "start": 2162,
+       "end": 2172
+      },
+      {
+       "word": "to",
+       "start": 2174,
+       "end": 2175
+      },
+      {
+       "word": "share.",
+       "start": 2177,
+       "end": 2199
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "atlas",
+   "from": 2430,
+   "durationInFrames": 420,
+   "lines": [
+    {
+     "voice": "narrator",
+     "text": "We modelled it on SOL's fourteen most violent days since 2023, minute by minute.",
+     "file": "audio/vo/atlas_0.mp3",
+     "startFrame": 2444,
+     "durationFrames": 173,
+     "words": [
+      {
+       "word": "We",
+       "start": 2444,
+       "end": 2449
+      },
+      {
+       "word": "modelled",
+       "start": 2451,
+       "end": 2460
+      },
+      {
+       "word": "it",
+       "start": 2461,
+       "end": 2464
+      },
+      {
+       "word": "on",
+       "start": 2465,
+       "end": 2468
+      },
+      {
+       "word": "Sol's",
+       "start": 2470,
+       "end": 2482
+      },
+      {
+       "word": "fourteen",
+       "start": 2483,
+       "end": 2496
+      },
+      {
+       "word": "most",
+       "start": 2498,
+       "end": 2504
+      },
+      {
+       "word": "violent",
+       "start": 2506,
+       "end": 2517
+      },
+      {
+       "word": "days",
+       "start": 2519,
+       "end": 2530
+      },
+      {
+       "word": "since",
+       "start": 2533,
+       "end": 2541
+      },
+      {
+       "word": "twenty",
+       "start": 2542,
+       "end": 2550
+      },
+      {
+       "word": "twenty-three,",
+       "start": 2552,
+       "end": 2575
+      },
+      {
+       "word": "minute",
+       "start": 2582,
+       "end": 2590
+      },
+      {
+       "word": "by",
+       "start": 2591,
+       "end": 2595
+      },
+      {
+       "word": "minute.",
+       "start": 2597,
+       "end": 2617
+      }
+     ]
+    },
+    {
+     "voice": "narrator",
+     "text": "A tight band kept 64 percent of collateral on average. A standard perp kept 16.",
+     "file": "audio/vo/atlas_1.mp3",
+     "startFrame": 2630,
+     "durationFrames": 172,
+     "words": [
+      {
+       "word": "A",
+       "start": 2630,
+       "end": 2633
+      },
+      {
+       "word": "tight",
+       "start": 2635,
+       "end": 2643
+      },
+      {
+       "word": "band",
+       "start": 2645,
+       "end": 2654
+      },
+      {
+       "word": "kept",
+       "start": 2656,
+       "end": 2662
+      },
+      {
+       "word": "sixty-four",
+       "start": 2663,
+       "end": 2678
+      },
+      {
+       "word": "percent",
+       "start": 2680,
+       "end": 2691
+      },
+      {
+       "word": "of",
+       "start": 2692,
+       "end": 2693
+      },
+      {
+       "word": "collateral",
+       "start": 2695,
+       "end": 2709
+      },
+      {
+       "word": "on",
+       "start": 2711,
+       "end": 2713
+      },
+      {
+       "word": "average.",
+       "start": 2715,
+       "end": 2729
+      },
+      {
+       "word": "A",
+       "start": 2738,
+       "end": 2740
+      },
+      {
+       "word": "standard",
+       "start": 2742,
+       "end": 2753
+      },
+      {
+       "word": "perp",
+       "start": 2755,
+       "end": 2763
+      },
+      {
+       "word": "kept",
+       "start": 2765,
+       "end": 2771
+      },
+      {
+       "word": "sixteen.",
+       "start": 2772,
+       "end": 2801
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "solana",
+   "from": 2850,
+   "durationInFrames": 706,
+   "lines": [
+    {
+     "voice": "narrator",
+     "text": "Why did we build on Solana? A band needs many small trades, exactly when the market is at its worst.",
+     "file": "audio/vo/solana_0.mp3",
+     "startFrame": 2864,
+     "durationFrames": 191,
+     "words": [
+      {
+       "word": "Why",
+       "start": 2864,
+       "end": 2871
+      },
+      {
+       "word": "did",
+       "start": 2873,
+       "end": 2877
+      },
+      {
+       "word": "we",
+       "start": 2878,
+       "end": 2881
+      },
+      {
+       "word": "build",
+       "start": 2882,
+       "end": 2890
+      },
+      {
+       "word": "on",
+       "start": 2892,
+       "end": 2895
+      },
+      {
+       "word": "Solana?",
+       "start": 2897,
+       "end": 2917
+      },
+      {
+       "word": "A",
+       "start": 2924,
+       "end": 2927
+      },
+      {
+       "word": "band",
+       "start": 2929,
+       "end": 2936
+      },
+      {
+       "word": "needs",
+       "start": 2939,
+       "end": 2946
+      },
+      {
+       "word": "many",
+       "start": 2947,
+       "end": 2954
+      },
+      {
+       "word": "small",
+       "start": 2955,
+       "end": 2964
+      },
+      {
+       "word": "trades,",
+       "start": 2965,
+       "end": 2979
+      },
+      {
+       "word": "exactly",
+       "start": 2985,
+       "end": 2998
+      },
+      {
+       "word": "when",
+       "start": 2999,
+       "end": 3003
+      },
+      {
+       "word": "the",
+       "start": 3004,
+       "end": 3006
+      },
+      {
+       "word": "market",
+       "start": 3007,
+       "end": 3018
+      },
+      {
+       "word": "is",
+       "start": 3019,
+       "end": 3021
+      },
+      {
+       "word": "at",
+       "start": 3023,
+       "end": 3025
+      },
+      {
+       "word": "its",
+       "start": 3027,
+       "end": 3031
+      },
+      {
+       "word": "worst.",
+       "start": 3032,
+       "end": 3055
+      }
+     ]
+    },
+    {
+     "voice": "narrator",
+     "text": "Here, each rebalance costs a fraction of a cent, and settles in about a second.",
+     "file": "audio/vo/solana_1.mp3",
+     "startFrame": 3068,
+     "durationFrames": 143,
+     "words": [
+      {
+       "word": "Here,",
+       "start": 3068,
+       "end": 3080
+      },
+      {
+       "word": "each",
+       "start": 3082,
+       "end": 3087
+      },
+      {
+       "word": "rebalance",
+       "start": 3089,
+       "end": 3106
+      },
+      {
+       "word": "costs",
+       "start": 3107,
+       "end": 3116
+      },
+      {
+       "word": "a",
+       "start": 3117,
+       "end": 3117
+      },
+      {
+       "word": "fraction",
+       "start": 3119,
+       "end": 3130
+      },
+      {
+       "word": "of",
+       "start": 3131,
+       "end": 3132
+      },
+      {
+       "word": "a",
+       "start": 3134,
+       "end": 3135
+      },
+      {
+       "word": "cent,",
+       "start": 3136,
+       "end": 3148
+      },
+      {
+       "word": "and",
+       "start": 3154,
+       "end": 3159
+      },
+      {
+       "word": "settles",
+       "start": 3161,
+       "end": 3171
+      },
+      {
+       "word": "in",
+       "start": 3173,
+       "end": 3175
+      },
+      {
+       "word": "about",
+       "start": 3176,
+       "end": 3183
+      },
+      {
+       "word": "a",
+       "start": 3184,
+       "end": 3185
+      },
+      {
+       "word": "second.",
+       "start": 3187,
+       "end": 3210
+      }
+     ]
+    },
+    {
+     "voice": "narrator",
+     "text": "Keepers do the work. Liquidity providers take the other side, and earn a fee on every step.",
+     "file": "audio/vo/solana_2.mp3",
+     "startFrame": 3223,
+     "durationFrames": 173,
+     "words": [
+      {
+       "word": "Keepers",
+       "start": 3223,
+       "end": 3236
+      },
+      {
+       "word": "do",
+       "start": 3238,
+       "end": 3241
+      },
+      {
+       "word": "the",
+       "start": 3243,
+       "end": 3245
+      },
+      {
+       "word": "work.",
+       "start": 3247,
+       "end": 3260
+      },
+      {
+       "word": "Liquidity",
+       "start": 3273,
+       "end": 3289
+      },
+      {
+       "word": "providers",
+       "start": 3291,
+       "end": 3306
+      },
+      {
+       "word": "take",
+       "start": 3308,
+       "end": 3314
+      },
+      {
+       "word": "the",
+       "start": 3315,
+       "end": 3317
+      },
+      {
+       "word": "other",
+       "start": 3319,
+       "end": 3324
+      },
+      {
+       "word": "side,",
+       "start": 3326,
+       "end": 3338
+      },
+      {
+       "word": "and",
+       "start": 3341,
+       "end": 3345
+      },
+      {
+       "word": "earn",
+       "start": 3347,
+       "end": 3352
+      },
+      {
+       "word": "a",
+       "start": 3353,
+       "end": 3353
+      },
+      {
+       "word": "fee",
+       "start": 3356,
+       "end": 3363
+      },
+      {
+       "word": "on",
+       "start": 3364,
+       "end": 3366
+      },
+      {
+       "word": "every",
+       "start": 3368,
+       "end": 3373
+      },
+      {
+       "word": "step.",
+       "start": 3375,
+       "end": 3396
+      }
+     ]
+    },
+    {
+     "voice": "narrator",
+     "text": "Prices come from Pyth. And a position can open straight from a Blink.",
+     "file": "audio/vo/solana_3.mp3",
+     "startFrame": 3409,
+     "durationFrames": 127,
+     "words": [
+      {
+       "word": "Prices",
+       "start": 3409,
+       "end": 3423
+      },
+      {
+       "word": "come",
+       "start": 3424,
+       "end": 3430
+      },
+      {
+       "word": "from",
+       "start": 3431,
+       "end": 3435
+      },
+      {
+       "word": "Pith.",
+       "start": 3437,
+       "end": 3450
+      },
+      {
+       "word": "And",
+       "start": 3462,
+       "end": 3466
+      },
+      {
+       "word": "a",
+       "start": 3468,
+       "end": 3469
+      },
+      {
+       "word": "position",
+       "start": 3470,
+       "end": 3482
+      },
+      {
+       "word": "can",
+       "start": 3484,
+       "end": 3487
+      },
+      {
+       "word": "open",
+       "start": 3489,
+       "end": 3496
+      },
+      {
+       "word": "straight",
+       "start": 3498,
+       "end": 3507
+      },
+      {
+       "word": "from",
+       "start": 3508,
+       "end": 3512
+      },
+      {
+       "word": "a",
+       "start": 3513,
+       "end": 3514
+      },
+      {
+       "word": "Blink.",
+       "start": 3515,
+       "end": 3536
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "honest",
+   "from": 3556,
+   "durationInFrames": 300,
+   "lines": [
+    {
+     "voice": "narrator",
+     "text": "It is live on devnet today, and unaudited. Mainnet comes next, as a capped beta, behind a warning you have to read.",
+     "file": "audio/vo/honest_0.mp3",
+     "startFrame": 3570,
+     "durationFrames": 230,
+     "words": [
+      {
+       "word": "It",
+       "start": 3570,
+       "end": 3574
+      },
+      {
+       "word": "is",
+       "start": 3576,
+       "end": 3578
+      },
+      {
+       "word": "live",
+       "start": 3580,
+       "end": 3588
+      },
+      {
+       "word": "on",
+       "start": 3589,
+       "end": 3592
+      },
+      {
+       "word": "dev",
+       "start": 3594,
+       "end": 3600
+      },
+      {
+       "word": "net",
+       "start": 3602,
+       "end": 3608
+      },
+      {
+       "word": "today,",
+       "start": 3609,
+       "end": 3622
+      },
+      {
+       "word": "and",
+       "start": 3623,
+       "end": 3628
+      },
+      {
+       "word": "unaudited.",
+       "start": 3631,
+       "end": 3652
+      },
+      {
+       "word": "Main",
+       "start": 3665,
+       "end": 3672
+      },
+      {
+       "word": "net",
+       "start": 3674,
+       "end": 3681
+      },
+      {
+       "word": "comes",
+       "start": 3683,
+       "end": 3689
+      },
+      {
+       "word": "next,",
+       "start": 3692,
+       "end": 3705
+      },
+      {
+       "word": "as",
+       "start": 3707,
+       "end": 3712
+      },
+      {
+       "word": "a",
+       "start": 3713,
+       "end": 3714
+      },
+      {
+       "word": "capped",
+       "start": 3716,
+       "end": 3724
+      },
+      {
+       "word": "beta,",
+       "start": 3726,
+       "end": 3741
+      },
+      {
+       "word": "behind",
+       "start": 3745,
+       "end": 3753
+      },
+      {
+       "word": "a",
+       "start": 3755,
+       "end": 3755
+      },
+      {
+       "word": "warning",
+       "start": 3757,
+       "end": 3765
+      },
+      {
+       "word": "you",
+       "start": 3767,
+       "end": 3769
+      },
+      {
+       "word": "have",
+       "start": 3771,
+       "end": 3775
+      },
+      {
+       "word": "to",
+       "start": 3776,
+       "end": 3778
+      },
+      {
+       "word": "read.",
+       "start": 3780,
+       "end": 3800
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "close",
+   "from": 3856,
+   "durationInFrames": 210,
+   "lines": [
+    {
+     "voice": "narrator",
+     "text": "Wickless. Perps without the liquidation wick.",
+     "file": "audio/vo/close_0.mp3",
+     "startFrame": 3870,
+     "durationFrames": 80,
+     "words": [
+      {
+       "word": "Wickless.",
+       "start": 3870,
+       "end": 3888
+      },
+      {
+       "word": "Perps",
+       "start": 3892,
+       "end": 3901
+      },
+      {
+       "word": "without",
+       "start": 3902,
+       "end": 3910
+      },
+      {
+       "word": "the",
+       "start": 3911,
+       "end": 3913
+      },
+      {
+       "word": "liquidation",
+       "start": 3914,
+       "end": 3931
+      },
+      {
+       "word": "wick.",
+       "start": 3933,
+       "end": 3949
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

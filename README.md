@@ -8,7 +8,7 @@ A standard perp holds full size until the liquidation price, then closes the pos
 Same path, 5x long, $200 collateral, price $200 → $166 → $196
 
 Standard perp   liquidated at $170      $0.00 back
-Wickless        band $164–$180          $150.79 back   (16 on-chain transactions)
+Wickless        band $164–$180          $150.79 back   (9 on-chain transactions)
 ```
 
 > **Status: live on Solana devnet, unaudited.** The program runs on devnet with test USDC and live Pyth prices. It has guarded-launch controls (per-market caps, pause, bounded parameters, oracle checks), but it has not been audited and is not on mainnet. See [Known limitations](#known-limitations).
@@ -45,7 +45,7 @@ Wickless        band $164–$180          $150.79 back   (16 on-chain transactio
 | Upgrade authority and admin | `9WsviqHUMftkVGQ68qE3YThKdkCFbqew2xmjMaYGaRbe` (one key on devnet) |
 | Build | `manual-oracle` feature on, so the wick replay can drive its own isolated test market; `config.manual_oracle_enabled` is `true` on chain |
 
-`JUP-PERP` is in the devnet spec but is not created: its sponsored feed on devnet goes minutes stale, and pushing fresh updates needs a Hermes API key. The web app is not publicly hosted yet; run it locally against devnet or localnet as described below.
+`JUP-PERP` is in the devnet spec but is not created: its sponsored feed on devnet goes minutes stale, and pushing fresh updates needs a Hermes API key. The web app is live at [getwickless.vercel.app](https://getwickless.vercel.app) and can also be run locally against devnet or localnet as described below.
 
 ## How a band works
 
@@ -95,9 +95,9 @@ The Replay tab opens a position on an isolated test-oracle market, walks the pri
 
 | Scenario ($200 collateral, 5x, $200 entry) | Wickless payout | Standard perp | Transactions |
 | --- | --- | --- | --- |
-| −17% flash wick and recovery, long | $150.79 | $0 (liquidated) | 16 |
-| −26% crash without recovery, long | $36.99 | $0 (liquidated) | 12 |
-| +14% squeeze and fade, short | $214.04 | $250.00 | 14 |
+| −17% flash wick and recovery, long | $150.79 | $0 (liquidated) | 9 |
+| −26% crash without recovery, long | $36.99 | $0 (liquidated) | 7 |
+| +14% squeeze and fade, short | $214.04 | $250.00 | 8 |
 
 The third row is deliberate: when the standard perp is never liquidated, it does better, because the band gave up size during the squeeze and paid rebalance fees. A band is insurance against the wick, and it has a cost.
 

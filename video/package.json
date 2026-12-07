@@ -1,0 +1,15 @@
+{
+  "name": "wickless-film",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "vo": "node scripts/voiceover.mjs",
+    "music": "node scripts/music.mjs",
+    "timing": "node scripts/timing.mjs",
+    "capture": "node scripts/capture.mjs",
+    "draft": "remotion render src/index.ts WicklessDemo out/draft.mp4 --scale 0.5 --crf 24 --concurrency 8",
+    "render": "remotion render src/index.ts WicklessDemo out/wickless-demo-raw.mp4 --image-format jpeg --jpeg-quality 95 --codec h264 --crf 15 --pixel-format yuv420p --audio-codec aac --audio-bitrate 320k --concurrency 8",
+    "finish": "node scripts/finish.mjs out/wickless-demo-raw.mp4 out/wickless-demo-1080p.mp4"
+  }
+}

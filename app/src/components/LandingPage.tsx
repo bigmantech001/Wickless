@@ -83,7 +83,7 @@ export function LandingPage() {
             </div>
             <p className="mt-8 border-t border-line pt-4 text-[13px] leading-relaxed text-fg-2">
               Measured, not modeled: the app&apos;s replay runs the Wickless position on Solana devnet, on an isolated test-oracle market, and walks the price $200 →
-              $166 → $196 in 16 transactions, each with a signature. The standard perp is computed from the same path.
+              $166 → $196 in 9 transactions, each with a signature. The standard perp is computed from the same path.
             </p>
           </div>
         </div>

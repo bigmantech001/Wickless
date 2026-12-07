@@ -1,0 +1,63 @@
+{
+ "replay": {
+  "file": "footage/replay.mp4",
+  "width": 3200,
+  "height": 1800,
+  "durationFrames": 768,
+  "marks": {
+   "run": 87,
+   "done": 366,
+   "scroll": 472
+  }
+ },
+ "hero": {
+  "file": "footage/hero.mp4",
+  "width": 3200,
+  "height": 1800,
+  "durationFrames": 281,
+  "marks": {
+   "click": 107,
+   "opened": 146
+  }
+ },
+ "app": {
+  "file": "footage/app.mp4",
+  "width": 3200,
+  "height": 1800,
+  "durationFrames": 575,
+  "marks": {
+   "open": 132,
+   "opened": 185,
+   "toTable": 291,
+   "close": 322,
+   "card": 411
+  }
+ },
+ "atlas": {
+  "file": "footage/atlas.mp4",
+  "width": 3200,
+  "height": 1800,
+  "durationFrames": 546,
+  "marks": {
+   "scroll": 84
+  }
+ },
+ "blink": {
+  "file": "footage/blink.mp4",
+  "width": 3200,
+  "height": 1800,
+  "durationFrames": 179,
+  "marks": {}
+ },
+ "warn": {
+  "file": "footage/warn.mp4",
+  "width": 3200,
+  "height": 1800,
+  "durationFrames": 456,
+  "marks": {
+   "warning": 103,
+   "tick": 269,
+   "stay": 346
+  }
+ }
+}

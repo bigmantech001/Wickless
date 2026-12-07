@@ -1,0 +1,159 @@
+{
+  "title": "Wickless: perps without the liquidation wick",
+  "model": "eleven_multilingual_v2",
+  "voices": {
+    "narrator": {
+      "name": "George",
+      "id": "JBFqnCBsd6RMkjVDRZzb",
+      "settings": {
+        "stability": 0.5,
+        "similarity_boost": 0.8,
+        "style": 0.2,
+        "use_speaker_boost": true
+      }
+    }
+  },
+  "scenes": [
+    {
+      "id": "open",
+      "seconds": 15,
+      "lines": [
+        {
+          "voice": "narrator",
+          "text": "You go long on SOL. Two hundred dollars, five times leverage.",
+          "say": "You go long on Sol. Two hundred dollars, five times leverage."
+        },
+        {
+          "voice": "narrator",
+          "text": "Price drops seventeen percent for a few minutes. Then it comes back."
+        },
+        {
+          "voice": "narrator",
+          "text": "You were right. You were liquidated anyway."
+        }
+      ]
+    },
+    {
+      "id": "why",
+      "seconds": 10,
+      "lines": [
+        {
+          "voice": "narrator",
+          "text": "A standard perp has one liquidation price. Touch it once, and the whole position is gone. It doesn't matter where price goes next."
+        }
+      ]
+    },
+    {
+      "id": "idea",
+      "seconds": 17,
+      "lines": [
+        {
+          "voice": "narrator",
+          "text": "Wickless replaces that line with a band."
+        },
+        {
+          "voice": "narrator",
+          "text": "As price falls into the band, the position shrinks, step by step. When price recovers, it grows back."
+        },
+        {
+          "voice": "narrator",
+          "text": "No single price ends the trade."
+        }
+      ]
+    },
+    {
+      "id": "proof",
+      "seconds": 17,
+      "lines": [
+        {
+          "voice": "narrator",
+          "text": "This is the same wick, replayed on Solana devnet. Every step is a real transaction.",
+          "say": "This is the same wick, replayed on Solana dev net. Every step is a real transaction."
+        },
+        {
+          "voice": "narrator",
+          "text": "The standard perp ends at zero. The Wickless position keeps $150.79 of its $200.",
+          "say": "The standard perp ends at zero. The Wickless position keeps one hundred fifty dollars and seventy-nine cents, of its two hundred."
+        }
+      ]
+    },
+    {
+      "id": "product",
+      "seconds": 22,
+      "lines": [
+        {
+          "voice": "narrator",
+          "text": "Try it in one click. No wallet. A funded demo account opens a real position on chain."
+        },
+        {
+          "voice": "narrator",
+          "text": "In the app, you place the band yourself, and see the liquidation price it replaces."
+        },
+        {
+          "voice": "narrator",
+          "text": "Close the trade, and you get a card to share."
+        }
+      ]
+    },
+    {
+      "id": "atlas",
+      "seconds": 14,
+      "lines": [
+        {
+          "voice": "narrator",
+          "text": "We modelled it on SOL's fourteen most violent days since 2023, minute by minute.",
+          "say": "We modelled it on Sol's fourteen most violent days since twenty twenty-three, minute by minute."
+        },
+        {
+          "voice": "narrator",
+          "text": "A tight band kept 64 percent of collateral on average. A standard perp kept 16.",
+          "say": "A tight band kept sixty-four percent of collateral on average. A standard perp kept sixteen."
+        }
+      ]
+    },
+    {
+      "id": "solana",
+      "seconds": 22,
+      "lines": [
+        {
+          "voice": "narrator",
+          "text": "Why did we build on Solana? A band needs many small trades, exactly when the market is at its worst."
+        },
+        {
+          "voice": "narrator",
+          "text": "Here, each rebalance costs a fraction of a cent, and settles in about a second."
+        },
+        {
+          "voice": "narrator",
+          "text": "Keepers do the work. Liquidity providers take the other side, and earn a fee on every step."
+        },
+        {
+          "voice": "narrator",
+          "text": "Prices come from Pyth. And a position can open straight from a Blink.",
+          "say": "Prices come from Pith. And a position can open straight from a Blink."
+        }
+      ]
+    },
+    {
+      "id": "honest",
+      "seconds": 10,
+      "lines": [
+        {
+          "voice": "narrator",
+          "text": "It is live on devnet today, and unaudited. Mainnet comes next, as a capped beta, behind a warning you have to read.",
+          "say": "It is live on dev net today, and unaudited. Main net comes next, as a capped beta, behind a warning you have to read."
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "seconds": 7,
+      "lines": [
+        {
+          "voice": "narrator",
+          "text": "Wickless. Perps without the liquidation wick."
+        }
+      ]
+    }
+  ]
+}

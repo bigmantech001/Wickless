@@ -98,8 +98,8 @@ total       = $142.25  =  71.1% of $200 collateral   <= 92%   valid`}</Pre>
 
       <H2 id="life" n="2.5" title="The life of one position" />
       <P>
-        The replay&apos;s flash-wick run, step by step. Each step after the open is one oracle transaction and one{" "}
-        <C>rebalance_band</C> transaction on chain, 16 transactions in all with the open and the close.
+        The replay&apos;s flash-wick run, step by step. Each step after the open is one transaction on chain that sets the
+        oracle price and calls <C>rebalance_band</C> together, 9 transactions in all with the open and the close.
       </P>
       <Table
         label="flash wick · 5x long · band $164-180"
