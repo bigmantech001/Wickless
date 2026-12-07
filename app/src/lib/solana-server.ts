@@ -217,6 +217,27 @@ async function ensureSol(pubkey: PublicKey, minSol: number, topUpSol: number): P
   }
 }
 
+/** Public devnet airdrops are often refused. A connected wallet with almost no SOL gets a small
+ *  amount from the admin instead, so it can pay fees and position rent. Never on mainnet. */
+const FEE_SOL_FLOOR = 0.005;
+const FEE_SOL_GRANT = 0.01;
+async function sendFeeSol(admin: Keypair, owner: PublicKey): Promise<number> {
+  if (net().isLocal || isMainnet()) return 0;
+  const connection = getConnection();
+  try {
+    if ((await connection.getBalance(owner)) >= FEE_SOL_FLOOR * LAMPORTS_PER_SOL) return 0;
+    const lamports = FEE_SOL_GRANT * LAMPORTS_PER_SOL;
+    // Keep enough in the admin account for its own minting and oracle transactions.
+    if ((await connection.getBalance(admin.publicKey)) < lamports + 0.05 * LAMPORTS_PER_SOL) return 0;
+    const tx = new Transaction().add(SystemProgram.transfer({ fromPubkey: admin.publicKey, toPubkey: owner, lamports }));
+    await sendAndConfirmTransaction(connection, tx, [admin], { commitment: "confirmed" });
+    return FEE_SOL_GRANT;
+  } catch (err) {
+    console.warn(`Fee SOL transfer to ${owner.toBase58()} failed:`, redactKeys(String(err)));
+    return 0;
+  }
+}
+
 async function mintUsdc(admin: Keypair, mint: PublicKey, owner: PublicKey, amountUsdc: number) {
   const ata = getAssociatedTokenAddressSync(mint, owner);
   const tx = new Transaction().add(
@@ -1079,7 +1100,8 @@ export async function fundAccount(params: { wallet?: PublicKey; amountUsdc: numb
   const admin = requireAdmin();
   const { owner } = requireActor(params.wallet);
   const config = await requireConfig(getProgram());
-  const solAirdropped = await ensureSol(owner, 1, 2);
+  let solAirdropped = await ensureSol(owner, 1, 2);
+  if (!solAirdropped && params.wallet) solAirdropped = await sendFeeSol(admin, owner);
   try {
     await mintUsdc(admin, config.collateralMint, owner, params.amountUsdc);
   } catch {
