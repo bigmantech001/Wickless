@@ -45,6 +45,8 @@ Wickless        band $164–$180          $150.79 back   (9 on-chain transaction
 | Prices | Pyth sponsored push feeds (`PriceUpdateV2`), fully verified updates only |
 | Collateral | Test USDC, mint `2WmEDaY9Bs3DSdGnGhMeEC9gqvSmK1ckBYhJ7hNJ9PY1` (6 decimals, minted by the app's faucet) |
 | Upgrade authority and admin | `9WsviqHUMftkVGQ68qE3YThKdkCFbqew2xmjMaYGaRbe` (one key on devnet) |
+| Telegram | [@WicklessTradeBot](https://t.me/WicklessTradeBot), always on: tickets signed in Solflare, band alerts, the app as a mini app ([details](#telegram-bot-and-mini-app)) |
+| AI agents | MCP server in `agent/` for Claude, Cursor and other assistants, a person approving every trade ([details](#ai-agents-mcp-server)) |
 | Build | `manual-oracle` feature on, so the wick replay can drive its own isolated test market; `config.manual_oracle_enabled` is `true` on chain |
 
 `JUP-PERP` is in the devnet spec but is not created: its sponsored feed on devnet goes minutes stale, and pushing fresh updates needs a Hermes API key. The web app is live at [getwickless.vercel.app](https://getwickless.vercel.app) and can also be run locally against devnet or localnet as described below.
@@ -91,7 +93,7 @@ The program refuses bands where running price continuously through the whole ban
 
 **Prefilled tickets.** `/app?tab=trade&market=SOL-PERP&side=short&collateral=75&leverage=4&bandLow=67.74&bandHigh=74.9` opens the order ticket filled in. The agent server uses these links so a person can check a trade and sign it in their own wallet.
 
-**Signing.** With a wallet connected (Phantom, Solflare and other wallet-adapter wallets), the app builds each transaction, the wallet signs it, and the server relays it. Without one, on devnet and localnet, a server-held demo account signs. On mainnet the server loads no keys at all.
+**Signing.** With a wallet connected (Phantom, Solflare and other wallet-adapter wallets), the app builds each transaction, the wallet signs it, and the server relays it. Opened as a Telegram mini app, where no wallet can connect, the app hands the ticket to the Solflare app to sign. Without one, on devnet and localnet, a server-held demo account signs. On mainnet the server loads no keys at all.
 
 ## Evidence
 
