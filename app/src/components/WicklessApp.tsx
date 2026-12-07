@@ -327,10 +327,12 @@ export function WicklessApp() {
             tone="warn"
             action={<Button size="sm" variant="primary" onClick={() => setWalletNetworkOkFor(walletNetworkKey)}>My wallet is on {walletNetwork}</Button>}
           >
-            <b className="font-semibold">Wickless is on {walletNetwork}. Set {walletName ?? "your wallet"} to {walletNetwork} too.</b>{" "}
-            A wallet does not tell a site which network it is on, so check it yourself before you trade: in {walletName ?? "the wallet"}, open
-            Settings → General → Network and choose {walletNetwork}. On another network the wallet may block the request or show a scam warning.
-            {cluster === "devnet" && " Devnet uses test funds only; your mainnet balance is not touched."}
+            <b className="font-semibold">Wickless is on {walletNetwork}. Set {walletName ?? "your wallet"} to {walletNetwork} too.</b>
+            <span className="mt-1 block font-mono text-[12px] text-band">Settings → General → Network → {walletNetwork}</span>
+            <span className="mt-1 block text-fg-2">
+              On another network the wallet may block the trade or show a scam warning.
+              {cluster === "devnet" && " Test funds only; your mainnet balance is not touched."}
+            </span>
           </Notice>
         )}
         {overview?.walletMode === "demo" && !demoDismissed && (

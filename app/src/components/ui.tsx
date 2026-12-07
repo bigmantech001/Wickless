@@ -368,7 +368,7 @@ export function Notice({
     <div
       role={tone === "error" ? "alert" : "status"}
       className={cx(
-        "flex items-start justify-between gap-3 border border-l-[3px] px-3.5 py-2.5 text-[13px]",
+        "flex flex-col gap-2.5 border border-l-[3px] px-3.5 py-2.5 text-[13px] sm:flex-row sm:items-start sm:justify-between sm:gap-3",
         tone === "neutral" && "border-line-strong border-l-fg-3 bg-surface text-fg-2",
         tone === "warn" && "border-band-dim border-l-band bg-[linear-gradient(90deg,rgba(255,178,36,0.07),transparent_50%)] text-fg",
         tone === "error" && "border-down/40 border-l-down bg-[linear-gradient(90deg,rgba(255,90,95,0.08),transparent_50%)] text-fg",
@@ -376,7 +376,7 @@ export function Notice({
       )}
     >
       <div className="min-w-0">{children}</div>
-      {action && <div className="shrink-0">{action}</div>}
+      {action && <div className="shrink-0 self-start">{action}</div>}
     </div>
   );
 }
