@@ -15,6 +15,7 @@ import { ReplayView } from "./ReplayView";
 import { SigningOverlay } from "./SigningOverlay";
 import { TradeView } from "./TradeView";
 import { Button, Notice, Spinner, Tag, Wordmark, cx } from "./ui";
+import { setSigningCluster, walletNetworkName } from "../lib/signing";
 import { useWicklessActions } from "./useWicklessActions";
 
 type Tab = "trade" | "liquidity" | "replay";
@@ -54,7 +55,7 @@ export function WicklessApp() {
   const searchParams = useSearchParams();
   const tab = parseTab(searchParams.get("tab"));
   const symbolParam = searchParams.get("market") ?? searchParams.get("symbol");
-  const { wallet, send, connect } = useWicklessActions();
+  const { wallet, walletName, send, connect } = useWicklessActions();
   const [riskAcked, acknowledgeRisk] = useRiskAcknowledged();
   const [network, setNetwork] = useNetworkChoice();
   const [mainnetWarning, setMainnetWarning] = useState(false);
@@ -115,6 +116,14 @@ export function WicklessApp() {
     params.delete("symbol");
     router.replace(`/app?${params.toString()}`, { scroll: false });
   };
+
+  const cluster = overview?.cluster ?? null;
+  useEffect(() => setSigningCluster(cluster), [cluster]);
+  const walletNetwork = walletNetworkName(cluster);
+  // Confirmed per wallet and cluster: a newly connected wallet, or a network switch, asks again.
+  const [walletNetworkOkFor, setWalletNetworkOkFor] = useState<string | null>(null);
+  const walletNetworkKey = `${wallet}:${cluster}`;
+  const walletNetworkOk = walletNetworkOkFor === walletNetworkKey;
 
   const markets = overview?.markets ?? [];
   const market: PerpMarketView | null = markets.find((m) => m.symbol === symbolParam) ?? markets[0] ?? null;
@@ -311,6 +320,17 @@ export function WicklessApp() {
             Wickless is unaudited software in a guarded launch with capped markets. Positions can lose most of their
             collateral if price moves through the band, and LP capital takes the other side of every trade. Only use
             funds you can afford to lose.
+          </Notice>
+        )}
+        {wallet && overview?.online && walletNetwork && !walletNetworkOk && (
+          <Notice
+            tone="warn"
+            action={<Button size="sm" variant="primary" onClick={() => setWalletNetworkOkFor(walletNetworkKey)}>My wallet is on {walletNetwork}</Button>}
+          >
+            <b className="font-semibold">Wickless is on {walletNetwork}. Set {walletName ?? "your wallet"} to {walletNetwork} too.</b>{" "}
+            A wallet does not tell a site which network it is on, so check it yourself before you trade: in {walletName ?? "the wallet"}, open
+            Settings → Network and choose {walletNetwork}. On another network the wallet may block the request or show a scam warning.
+            {cluster === "devnet" && " Devnet uses test funds only; your mainnet balance is not touched."}
           </Notice>
         )}
         {overview?.walletMode === "demo" && !demoDismissed && (
