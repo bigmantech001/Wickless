@@ -25,6 +25,7 @@ Wickless        band $164–$180          $150.79 back   (9 on-chain transaction
 - [Quick start (localnet)](#quick-start-localnet)
 - [Configuration](#configuration)
 - [HTTP API](#http-api)
+- [AI agents (MCP server)](#ai-agents-mcp-server)
 - [Operating a deployment](#operating-a-deployment)
 - [Deploying to devnet](#deploying-to-devnet)
 - [Mainnet runbook](#mainnet-runbook)
@@ -68,6 +69,7 @@ The program refuses bands where running price continuously through the whole ban
 | --- | --- | --- |
 | On-chain program | `programs/wickless/` | Anchor program: 13 instructions, 4 account types, 31 custom errors |
 | Web app | `app/` | Next.js app: landing page, trading terminal, Wick Atlas, Blink, in-app manual |
+| Agent server | `agent/` | MCP server: an AI assistant reads markets, sizes a band and opens or closes positions, with a person approving every trade |
 | Keeper | `scripts/keeper.ts` | Bot that syncs prices, rebalances bands and settles empty positions |
 | Admin CLI | `scripts/admin.ts` | Config, market creation, pause, parameter updates, status |
 | Tests | `programs/wickless/src`, `tests/` | 13 Rust unit tests and 8 on-chain integration tests |
@@ -84,6 +86,8 @@ The program refuses bands where running price continuously through the whole ban
 | `/docs` | Nine-chapter manual: mechanism, trading, liquidity and keepers, evidence, API, program reference, running it, limits |
 
 **Trade cards.** Closing a position opens a share sheet with a 1200×630 PnL card (share on X, copy link, download PNG). The card is drawn at request time from the position account on chain, so a shared card cannot be faked by editing a link.
+
+**Prefilled tickets.** `/app?tab=trade&market=SOL-PERP&side=short&collateral=75&leverage=4&bandLow=67.74&bandHigh=74.9` opens the order ticket filled in. The agent server uses these links so a person can check a trade and sign it in their own wallet.
 
 **Signing.** With a wallet connected (Phantom, Solflare and other wallet-adapter wallets), the app builds each transaction, the wallet signs it, and the server relays it. Without one, on devnet and localnet, a server-held demo account signs. On mainnet the server loads no keys at all.
 
@@ -167,6 +171,7 @@ scripts/
   admin.ts            admin CLI
   keeper.ts           keeper bot
   lib/common.ts       shared RPC, PDA and Pyth helpers
+agent/server.mjs      MCP server for AI assistants (see agent/README.md)
 app/src/
   app/                pages and API routes
   components/         terminal, landing page, charts, Atlas, docs
@@ -307,6 +312,27 @@ All routes return `{ ok: true, ... }` or `{ ok: false, error }`. Trade and LP ro
 | `/api/replay` | POST | Run a scripted wick on the isolated replay market |
 | `/api/candles` | GET | Binance spot candles for the chart |
 | `/api/actions/band`, `/actions.json` | GET / POST | Solana Action (Blink) |
+
+## AI agents (MCP server)
+
+`agent/` is an [MCP](https://modelcontextprotocol.io) server, so an AI assistant (Claude, Cursor, any MCP client) can trade Wickless. A band needs one approval to open and none to stay open: there is no liquidation price for the assistant to watch. That makes Wickless a natural fit for agents.
+
+| Tool | Purpose |
+| --- | --- |
+| `wickless_get_markets`, `wickless_get_account` | Prices, limits, fees, open interest; balances and band positions |
+| `wickless_suggest_band` | Suggested band, worst-case loss, and where a normal perp would liquidate |
+| `wickless_prepare_open`, `wickless_prepare_close` | Check and simulate a trade without sending it |
+| `wickless_execute` | Sign and send a prepared trade with the agent's key |
+| `wickless_get_test_funds` | Test USDC and fee SOL (devnet) |
+
+A person approves every trade. In `wallet` mode (the default) the agent holds no key: it returns a prefilled ticket link, and the person signs in Solflare or Phantom. In `confirm` mode the agent's key signs only after the person approves in the assistant (MCP elicitation), shown the band, the worst case and the normal-perp liquidation price. `auto` mode is for test bots. In every mode the server enforces limits on collateral, leverage and total opened per session. It also refuses any transaction that calls a program outside Wickless, and it signs on mainnet only when explicitly allowed.
+
+```bash
+cd agent && npm install
+claude mcp add wickless -e WICKLESS_WALLET=<your wallet> -- node $PWD/server.mjs
+```
+
+Setup for other clients and all options: [agent/README.md](agent/README.md).
 
 ## Operating a deployment
 

@@ -55,6 +55,25 @@ export function TradeView(props: ViewProps) {
 // Chart + order ticket for one market (remounted when the market changes)
 // ---------------------------------------------------------------------------
 
+/** ?side=long&collateral=100&leverage=5&bandLow=58.1&bandHigh=60.2 — each value checked, bad ones ignored. */
+function readPrefill(params: URLSearchParams, maxLeverage: number) {
+  const num = (key: string) => {
+    const n = Number(params.get(key));
+    return params.has(key) && Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const sideParam = params.get("side");
+  const collateral = num("collateral");
+  const leverage = num("leverage");
+  const low = num("bandLow");
+  const high = num("bandHigh");
+  return {
+    side: sideParam === "long" || sideParam === "short" ? (sideParam as "long" | "short") : null,
+    collateral: collateral !== null ? String(collateral) : null,
+    leverage: leverage !== null ? Math.min(Math.max(1, Math.round(leverage * 10) / 10), maxLeverage) : null,
+    band: low !== null && high !== null && high > low ? { low: String(low), high: String(high) } : null,
+  };
+}
+
 const SLIPPAGE_OPTIONS = [
   { value: "10", label: "0.1%" },
   { value: "50", label: "0.5%" },
@@ -78,11 +97,14 @@ function MarketTrade({
   onClearFocus: () => void;
   positions: React.ReactNode;
 }) {
-  const [side, setSide] = useState<"long" | "short">("long");
-  const [collateral, setCollateral] = useState(overview.cluster === "mainnet-beta" ? "100" : "500");
-  const [leverage, setLeverage] = useState(Math.min(5, market.maxLeverage));
-  const [autoBand, setAutoBand] = useState(true);
-  const [bandInputs, setBandInputs] = useState({ low: "", high: "" });
+  // An approval link (from the agent server or the Telegram bot) prefills the ticket; the user
+  // still reviews it and signs in their own wallet.
+  const prefill = readPrefill(useSearchParams(), market.maxLeverage);
+  const [side, setSide] = useState<"long" | "short">(prefill.side ?? "long");
+  const [collateral, setCollateral] = useState(prefill.collateral ?? (overview.cluster === "mainnet-beta" ? "100" : "500"));
+  const [leverage, setLeverage] = useState(prefill.leverage ?? Math.min(5, market.maxLeverage));
+  const [autoBand, setAutoBand] = useState(!prefill.band);
+  const [bandInputs, setBandInputs] = useState(prefill.band ?? { low: "", high: "" });
   const [slippage, setSlippage] = useState("50");
   const [busy, setBusy] = useState(false);
 
