@@ -13,6 +13,7 @@ import {
   validateBandPreview,
 } from "../lib/band-math";
 import { errorMessage, postJson } from "../lib/client";
+import { openOutside, shareableUrl, solflareBrowseUrl, useTelegram } from "../lib/telegram";
 import type { BandPositionView, PerpMarketView } from "../lib/types";
 import type { ViewProps } from "./app-types";
 import { ExposureChart } from "./ExposureChart";
@@ -107,6 +108,7 @@ function MarketTrade({
   const [bandInputs, setBandInputs] = useState(prefill.band ?? { low: "", high: "" });
   const [slippage, setSlippage] = useState("50");
   const [busy, setBusy] = useState(false);
+  const telegram = useTelegram();
 
   const isLong = side === "long";
   const price = market.price;
@@ -393,6 +395,35 @@ function MarketTrade({
               {buttonLabel}
             </Button>
             {!actionBlock && blocker && <p className="-mt-2 text-[12px] text-down">{blocker}</p>}
+            {telegram && (
+              <div className="space-y-1.5">
+                <Button
+                  size="lg"
+                  variant="primary"
+                  className="w-full"
+                  onClick={() =>
+                    openOutside(
+                      solflareBrowseUrl(
+                        shareableUrl({
+                          tab: "trade",
+                          market: market.symbol,
+                          side,
+                          collateral: String(collateralUsdc),
+                          leverage: String(leverage),
+                          ...(autoBand ? {} : { bandLow: String(bandLow), bandHigh: String(bandHigh) }),
+                        })
+                      )
+                    )
+                  }
+                >
+                  Sign with my wallet in Solflare
+                </Button>
+                <p className="text-[12px] leading-relaxed text-fg-3">
+                  Telegram can&apos;t reach your wallet, so this opens the same ticket in the Solflare app, where you sign.
+                  {overview.walletMode === "demo" && " The button above trades from the shared demo account."}
+                </p>
+              </div>
+            )}
           </div>
         </Panel>
 

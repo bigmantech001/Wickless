@@ -26,6 +26,7 @@ Wickless        band $164–$180          $150.79 back   (9 on-chain transaction
 - [Configuration](#configuration)
 - [HTTP API](#http-api)
 - [AI agents (MCP server)](#ai-agents-mcp-server)
+- [Telegram bot and mini app](#telegram-bot-and-mini-app)
 - [Operating a deployment](#operating-a-deployment)
 - [Deploying to devnet](#deploying-to-devnet)
 - [Mainnet runbook](#mainnet-runbook)
@@ -70,6 +71,7 @@ The program refuses bands where running price continuously through the whole ban
 | On-chain program | `programs/wickless/` | Anchor program: 13 instructions, 4 account types, 31 custom errors |
 | Web app | `app/` | Next.js app: landing page, trading terminal, Wick Atlas, Blink, in-app manual |
 | Agent server | `agent/` | MCP server: an AI assistant reads markets, sizes a band and opens or closes positions, with a person approving every trade |
+| Telegram bot | `telegram/` | [@WicklessTradeBot](https://t.me/WicklessTradeBot): prices, suggested bands, tickets signed in Solflare, band alerts; opens the app as a Telegram mini app |
 | Keeper | `scripts/keeper.ts` | Bot that syncs prices, rebalances bands and settles empty positions |
 | Admin CLI | `scripts/admin.ts` | Config, market creation, pause, parameter updates, status |
 | Tests | `programs/wickless/src`, `tests/` | 13 Rust unit tests and 8 on-chain integration tests |
@@ -172,6 +174,7 @@ scripts/
   keeper.ts           keeper bot
   lib/common.ts       shared RPC, PDA and Pyth helpers
 agent/server.mjs      MCP server for AI assistants (see agent/README.md)
+telegram/bot.mjs      Telegram bot (@WicklessTradeBot)
 app/src/
   app/                pages and API routes
   components/         terminal, landing page, charts, Atlas, docs
@@ -333,6 +336,19 @@ claude mcp add wickless -e WICKLESS_WALLET=<your wallet> -- node $PWD/server.mjs
 ```
 
 Setup for other clients and all options: [agent/README.md](agent/README.md).
+
+## Telegram bot and mini app
+
+[@WicklessTradeBot](https://t.me/WicklessTradeBot) brings Wickless into Telegram:
+
+| Command | What it does |
+| --- | --- |
+| `/trade SOL long $100 5x` | The suggested band, worst case and normal-perp liquidation price, with **Review in Telegram** (the app as a mini app, ticket filled in) and **Sign in Solflare** buttons |
+| `/band SOL long 5x` | The suggested band for a trade |
+| `/watch <wallet>` | Alerts when a band starts shrinking a position, goes flat, is back to full size, or closes |
+| `/markets`, `/positions`, `/unwatch` | Prices and limits, open positions, stop alerts |
+
+The bot holds no keys. Telegram's in-app browser cannot reach a wallet, so signing is handed to the Solflare app: its [`browse` deeplink](https://docs.solflare.com/solflare/technical/deeplinks/other-methods/browse) opens the same prefilled ticket in Solflare's browser, where the wallet connects as usual. Inside Telegram the app detects the mini app and offers **Sign with my wallet in Solflare** under the order ticket. Run it with `cd telegram && npm install && node bot.mjs` and `TELEGRAM_BOT_TOKEN` in `telegram/.env`.
 
 ## Operating a deployment
 

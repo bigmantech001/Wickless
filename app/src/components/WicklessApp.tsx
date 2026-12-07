@@ -16,6 +16,7 @@ import { SigningOverlay } from "./SigningOverlay";
 import { TradeView } from "./TradeView";
 import { Button, Notice, Spinner, Tag, Wordmark, cx } from "./ui";
 import { setSigningCluster, walletNetworkName } from "../lib/signing";
+import { openOutside, shareableUrl, solflareBrowseUrl, useTelegram } from "../lib/telegram";
 import { useWicklessActions } from "./useWicklessActions";
 
 type Tab = "trade" | "liquidity" | "replay";
@@ -53,6 +54,7 @@ function useRiskAcknowledged(): [boolean, () => void] {
 export function WicklessApp() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const telegram = useTelegram();
   const tab = parseTab(searchParams.get("tab"));
   const symbolParam = searchParams.get("market") ?? searchParams.get("symbol");
   const { wallet, walletName, send, connect } = useWicklessActions();
@@ -335,7 +337,20 @@ export function WicklessApp() {
             </span>
           </Notice>
         )}
-        {overview?.walletMode === "demo" && !demoDismissed && (
+        {telegram && !wallet && (
+          <Notice
+            action={
+              <Button size="sm" variant="primary" onClick={() => openOutside(solflareBrowseUrl(shareableUrl()))}>
+                Open in Solflare
+              </Button>
+            }
+          >
+            <b className="font-semibold">You&apos;re in Telegram.</b> Browse markets and build a ticket here, then sign it in the
+            Solflare app with your own wallet.
+            {overview?.walletMode === "demo" && " Trades from this page use the shared demo account."}
+          </Notice>
+        )}
+        {overview?.walletMode === "demo" && !demoDismissed && !telegram && (
           <Notice action={<Button size="sm" variant="ghost" onClick={() => setDemoDismissed(true)}>Dismiss</Button>}>
             You&apos;re trading from a shared demo account ({shortAddress(overview.demoTraderAddress ?? "")}) that the
             server signs for. Connect a wallet to trade from your own.

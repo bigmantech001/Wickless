@@ -1,0 +1,16 @@
+{
+  "name": "wickless-telegram",
+  "version": "0.1.0",
+  "description": "Telegram bot for Wickless: prices, suggested bands, trade tickets signed in Solflare, and band alerts.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "node bot.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "grammy": "^1.48.0"
+  }
+}

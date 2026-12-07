@@ -10,3 +10,7 @@ app/node_modules/
 # Server-held localnet keypairs and config written by the app
 .wickless-keys/
 app/.env.local
+
+# Telegram bot secrets and state
+telegram/.env
+telegram/data.json
