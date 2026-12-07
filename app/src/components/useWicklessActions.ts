@@ -49,7 +49,7 @@ function signFailure(err: unknown, walletName: string | null, cluster: string | 
   const network = walletNetworkName(cluster);
   if (!network) return raw;
   const name = walletName ?? "your wallet";
-  return `${raw}. Wickless is on ${network}: if ${name} showed a warning or blocked this, set its network to ${network} (Settings → Network) and try again.`;
+  return `${raw}. Wickless is on ${network}: if ${name} showed a warning or blocked this, set its network to ${network} (Settings → General → Network) and try again.`;
 }
 
 export type SendAction = <T extends object>(path: string, body: object) => Promise<ActionResponse<T> & { signature: string }>;

@@ -329,7 +329,7 @@ export function WicklessApp() {
           >
             <b className="font-semibold">Wickless is on {walletNetwork}. Set {walletName ?? "your wallet"} to {walletNetwork} too.</b>{" "}
             A wallet does not tell a site which network it is on, so check it yourself before you trade: in {walletName ?? "the wallet"}, open
-            Settings → Network and choose {walletNetwork}. On another network the wallet may block the request or show a scam warning.
+            Settings → General → Network and choose {walletNetwork}. On another network the wallet may block the request or show a scam warning.
             {cluster === "devnet" && " Devnet uses test funds only; your mainnet balance is not touched."}
           </Notice>
         )}

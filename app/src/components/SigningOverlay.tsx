@@ -43,7 +43,7 @@ export function SigningOverlay() {
             <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-band">Network check</span>
             <p className="mt-1">
               Wickless is on <b className="font-semibold">{network}</b>. {s.wallet ?? "Your wallet"} must be on {network} too. If it shows a scam
-              or simulation warning, it is on another network: close it, set Settings → Network → {network}, and try again.
+              or simulation warning, it is on another network: close it, set Settings → General → Network → {network}, and try again.
             </p>
           </div>
         )}
