@@ -43,12 +43,28 @@ async function signWithChain(adapter: Wallet | null, address: string | null, tx:
   return out.signedTransaction;
 }
 
-/** Wallets report a blocked or rejected request with a bare "Cancelled"; say what to check. */
+/** EIP-1193 style "user rejected" code that Phantom and others attach to a declined request. */
+const USER_REJECTED = 4001;
+
+function errorCode(err: unknown): number | undefined {
+  const e = err as { code?: unknown; error?: { code?: unknown } } | null;
+  const code = e?.code ?? e?.error?.code;
+  return typeof code === "number" ? code : undefined;
+}
+
+/**
+ * A request the user declined says so ("Transaction cancelled", "User rejected the request", code
+ * 4001) and needs no advice. Anything else, including the bare "Cancelled" Solflare returns when it
+ * blocks a request it checked against the wrong network, gets the network hint.
+ */
 function signFailure(err: unknown, walletName: string | null, cluster: string | null): string {
   const raw = err instanceof Error && err.message ? err.message : "The wallet did not sign";
+  const name = walletName ?? "your wallet";
+  if (errorCode(err) === USER_REJECTED || /user rejected|rejected the request|transaction cancelled|declined/i.test(raw)) {
+    return `You cancelled it in ${name}. Nothing was sent.`;
+  }
   const network = walletNetworkName(cluster);
   if (!network) return raw;
-  const name = walletName ?? "your wallet";
   return `${raw}. Wickless is on ${network}: if ${name} showed a warning or blocked this, set its network to ${network} (Settings → General → Network) and try again.`;
 }
 
