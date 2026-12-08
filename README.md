@@ -13,6 +13,8 @@ Wickless        band $164–$180          $150.79 back   (9 on-chain transaction
 
 > **Status: live on Solana devnet, unaudited.** The program runs on devnet with test USDC and live Pyth prices. It has guarded-launch controls (per-market caps, pause, bounded parameters, oracle checks), but it has not been audited and is not on mainnet. See [Known limitations](#known-limitations).
 
+You trade from your own wallet: Solflare and Phantom connect in the app, and the Telegram bot [@WicklessTradeBot](https://t.me/WicklessTradeBot) builds a ticket that you sign in Solflare or Phantom on your phone.
+
 ## Contents
 
 - [Live deployment](#live-deployment)
@@ -45,7 +47,7 @@ Wickless        band $164–$180          $150.79 back   (9 on-chain transaction
 | Prices | Pyth sponsored push feeds (`PriceUpdateV2`), fully verified updates only |
 | Collateral | Test USDC, mint `2WmEDaY9Bs3DSdGnGhMeEC9gqvSmK1ckBYhJ7hNJ9PY1` (6 decimals, minted by the app's faucet) |
 | Upgrade authority and admin | `9WsviqHUMftkVGQ68qE3YThKdkCFbqew2xmjMaYGaRbe` (one key on devnet) |
-| Telegram | [@WicklessTradeBot](https://t.me/WicklessTradeBot), always on: tickets signed in Solflare, band alerts, the app as a mini app ([details](#telegram-bot-and-mini-app)) |
+| Telegram | [@WicklessTradeBot](https://t.me/WicklessTradeBot), always on: tickets signed in Solflare or Phantom, band alerts, the app as a mini app ([details](#telegram-bot-and-mini-app)) |
 | AI agents | MCP server in `agent/` for Claude, Cursor and other assistants, a person approving every trade ([details](#ai-agents-mcp-server)) |
 | Build | `manual-oracle` feature on, so the wick replay can drive its own isolated test market; `config.manual_oracle_enabled` is `true` on chain |
 
@@ -187,7 +189,7 @@ app/src/
 ## Protocol design
 
 - **Markets.** One market per asset, each with its own USDC vault and LP pool. Only the protocol admin creates markets, and a market is created together with its seed liquidity (1 USDC of LP shares is locked forever, so share prices can't be manipulated through an empty pool).
-- **Prices.** Markets read Pyth `PriceUpdateV2` accounts: owner-checked, feed-id-checked, fully verified updates only. A trade, close or LP action first copies the latest oracle price into the market (`sync_price`); it rejects prices older than the market's `max_price_age_secs` and ignores updates whose confidence interval is wider than `max_conf_bps`. Admin-set prices exist only in builds with the `manual-oracle` feature (localnet and the devnet demo), and `config.manual_oracle_enabled` shows on chain which build is deployed.
+- **Prices.** Markets read Pyth `PriceUpdateV2` accounts: owner-checked, feed-id-checked, fully verified updates only. A trade, close or LP action first copies the latest oracle price into the market (`sync_price`); it rejects prices older than the market's `max_price_age_secs` and ignores updates whose confidence interval is wider than `max_conf_bps`. Admin-set prices exist only in builds with the `manual-oracle` feature (localnet and the devnet demo), and `config.manual_oracle_enabled` shows on chain which build is deployed. Even in those builds the admin can set the price only on a market created with the manual oracle, which on devnet is the isolated replay market; the live `SOL-PERP` and `BTC-PERP` markets read Pyth only.
 - **Keepers.** `rebalance_band` moves a position to `w(P)` at the current mark. `settle_empty_position` closes positions with no equity left so their collateral returns to the pool.
 - **Liquidity providers.** LPs are the counterparty to every position. They earn taker fees (on open and close) and rebalance fees, keep losing traders' collateral and pay winning traders. LP shares are priced at pool value with open positions marked at the oracle price, so deposits and withdrawals can't front-run unrealized PnL. Withdrawals must leave a reserve equal to `min_lp_reserve_bps` of the larger side's *full-size* open interest, since band positions can re-lever back to full size.
 - **Payout cap.** A winning trader is paid at most their own collateral plus LP capital. Other traders' collateral is never used to pay winners.
@@ -466,10 +468,9 @@ anchor build                # plain build (no manual oracle); run `npm run sync-
 - **Keeper dependence.** A position only de-levers when a keeper rebalances it. If keepers stall, or price gaps between rebalances, the loss is taken at the last size and can exceed the band's worst case, up to the whole collateral. Equity never goes below zero.
 - **Oracle latency.** Trades fill at the latest Pyth price no older than `max_price_age_secs`. Someone watching faster price sources can trade against a price up to that old. Short max ages, taker fees and position caps limit this; they don't remove it.
 - **Discrete steps.** The worst-case check assumes a continuous move. In the on-chain replay, a −26% crash in five steps loses 81.5% of collateral, against about 70% for a continuous move.
-- **LP risk.** LPs lose money when traders win. During a move, a large share of LP capital can sit in the reserve and be unavailable to withdraw.
-- **Keeper's Pyth push untested live.** Reading Pyth works on devnet: both markets sync from sponsored feeds. The keeper's own Hermes push is verified only against the Pyth packages and localnet fixtures, because the public Hermes endpoint needs an API key. That is also why `JUP-PERP` is not created on devnet.
+- **LP risk.** LPs lose money when traders win. During a move, a large share of LP capital can sit in the reserve and be unavailable to withdraw. Planned for mainnet, not built: hedge the vault's net exposure on an order book such as Phoenix, so LPs are not the only counterparty.
+- **Keeper's Pyth push needs an API key.** The public Hermes endpoint returns 401 without a key. The devnet keeper runs with a Pyth API key and refreshes the `BTC-PERP` feed whenever the sponsored feed falls behind; without a key, a market can wait for the sponsor's next update. `JUP-PERP` is still not created on devnet.
 - **Shared demo account.** Everyone who trades without a wallet uses the same account and sees the same positions. The quick trade is rate limited in server memory only.
-- **Not publicly hosted.** Blink clients and link previews need a public URL.
 
 ## Security
 
